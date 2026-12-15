@@ -35,7 +35,7 @@ def create_event(db: Session, event: EventCreate):
             "technologies_count": len(event.technologies)
         })
         
-        logger.info(f"Evento criado com sucesso: ID={db_event.id}, Token={db_event.edit_token}")
+        logger.info(f"Evento criado com sucesso: ID={db_event.id}")
         return db_event
         
     except Exception as e:

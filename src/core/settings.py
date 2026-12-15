@@ -1,5 +1,6 @@
 import os
 from dotenv import load_dotenv
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 # Carrega variáveis do arquivo .env
@@ -11,6 +12,8 @@ class Settings(BaseSettings):
     
     # Application
     APP_TITLE: str = os.getenv("APP_TITLE", "Encontros Tech")
+    # Sem valor padrão: a aplicação não sobe se a variável não for definida
+    SECRET_KEY: str = Field(min_length=1)
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))
