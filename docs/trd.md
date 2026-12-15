@@ -5,8 +5,11 @@
 >
 > **Origem:** brainstorm de arquitetura de deploy de 2026-12-15. Projeto didático e de portfólio, com
 > economia como restrição.
-> **Fora do escopo:** provisionamento da infraestrutura (feito por linha de comando), CI/CD, coleta de
-> métricas, domínio e HTTPS.
+> **Fases:** 1 — DigitalOcean, ambiente principal; 2 — AWS, redundância sob demanda. As seções descrevem a
+> fase 1, salvo quando indicam a fase 2.
+> **Fora do escopo:** execução do provisionamento (DigitalOcean por linha de comando, AWS por Terraform),
+> coleta de métricas, domínio e HTTPS.
+> **Etapa futura, ainda não especificada:** pipeline com IA.
 
 Estados: **Decidido** (pelo responsável do projeto), **Premissa** (proposta na consolidação, revisada
 sem objeção) e **Verificado** (consultado na fonte, com data).
@@ -111,6 +114,45 @@ Acesso ao banco:
   threads no gunicorn muda essa conta.
 - Conexões encerradas pelo banco são refeitas automaticamente; a tentativa de conexão expira em 3 s.
 
+### Fase 2 — Redundância na AWS
+
+Criada só quando necessário, para teste ou falha da DigitalOcean — [ADR 004](adrs/004-redundancia-na-aws-sob-demanda.md).
+Provisionada com Terraform — [ADR 005](adrs/005-terraform-apenas-na-aws.md).
+
+```mermaid
+flowchart LR
+    subgraph do["DigitalOcean · principal"]
+        copia["Cópia diária<br/>(tarefa no cluster)"]
+        pg[("Postgres")]
+    end
+    subgraph aws["AWS"]
+        s3[("S3<br/>permanente")]
+        subgraph demanda["VPC · criada sob demanda"]
+            eks["EKS<br/>2 réplicas"]
+            rds[("RDS Postgres<br/>aceita só o cluster")]
+        end
+    end
+    pg --> copia --> s3
+    s3 -. "restauração" .-> rds
+    eks --> rds
+```
+
+| Componente | Definição | Estado |
+|---|---|---|
+| Serviços | EKS 1.37 e RDS for PostgreSQL 18, nas mesmas versões da fase 1. Ambos com suporte ([EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html), [RDS](https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-release-calendar.html); Verificado, 2026-12-15) | Serviços Decidido; versões Premissa |
+| Cópia do banco | Diária, enviada da DigitalOcean para o S3 | Decidido |
+| Execução da cópia | Tarefa agendada no cluster da DigitalOcean, o único autorizado no banco, com credencial da AWS que só permite gravar no bucket | Premissa |
+| Região | `us-east-1` para todos os recursos da AWS | Decidido |
+| Rede | VPC própria; RDS sem acesso público, aceitando só o cluster; HTTP pelo endereço do Load Balancer | Premissa |
+| Dimensão | 1 nó, 2 réplicas, RDS em nó único, como na fase 1 | Premissa |
+| Terraform | Provider AWS 6.x (6.75.0 em 2026-12-15). Dois conjuntos separados: **permanente** (bucket das cópias) e **sob demanda** (VPC, EKS, RDS), para que destruir o ambiente não apague as cópias | Premissa |
+| Estado do Terraform | Em S3, com trava nativa (`use_lockfile`); a trava por DynamoDB está [obsoleta](https://developer.hashicorp.com/terraform/language/backend/s3) (Verificado, 2026-12-15) | Premissa |
+
+**Ativação:** criar o ambiente → restaurar a última cópia → aplicar as migrations → publicar a aplicação
+→ divulgar o novo endereço. **Depois:** devolver os dados à DigitalOcean e destruir o ambiente.
+
+**Efeito na fase 1:** manter os manifestos portáveis, separando o que for específico da DigitalOcean.
+
 ### Estrutura de pastas dominante
 
 ```
@@ -143,6 +185,8 @@ src/
 |---|---|
 | A regra que libera o cluster no banco cobre os IPs dos pods? A documentação não diz | Testar a conexão a partir de um pod no primeiro deploy; alternativa no ADR 003 |
 | Dockerfile e manifestos Kubernetes não existem | Próxima etapa, a partir deste documento |
+| Fase 2: o plano da conta AWS permite EKS e RDS? O plano gratuito [restringe serviços](https://aws.amazon.com/free/free-tier-faqs/) e [termina em 6 meses ou ao fim dos créditos](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) (Verificado, 2026-12-15) | Conferir o plano no console da AWS antes de iniciar a fase 2 |
+| Fase 2: como devolver os dados à DigitalOcean após uma falha | Definir na especificação da fase 2 |
 | O campo `technologies` é aceito, mas não é salvo no banco | Decisão de produto; exigiria uma migration |
 
 ---
@@ -153,7 +197,7 @@ src/
 |---|---|
 | Performance | Não definido (projeto didático, tráfego baixo) |
 | Disponibilidade / SLA | Sem SLA. Cluster e banco têm nó único: a queda de qualquer um derruba a aplicação. As 2 réplicas cobrem falha de um pod e atualizações, não a perda do nó |
-| Recuperação de dados | Backup automático diário, retido por [7 dias](https://docs.digitalocean.com/products/databases/postgresql/how-to/restore-from-backups/) (Verificado, 2026-12-15) |
+| Recuperação de dados | Backup automático diário, retido por [7 dias](https://docs.digitalocean.com/products/databases/postgresql/how-to/restore-from-backups/) (Verificado, 2026-12-15). Fase 2: cópia diária também na AWS; perda de até um dia de dados |
 | Escalabilidade | 2 réplicas fixas, sem escala automática; limite de conexões do banco a considerar ao crescer |
 | Segurança | Banco inacessível aos usuários; TLS até o banco; segredos fora do repositório; token de edição fora dos logs e da listagem da API. Usuário acessa em HTTP, risco aceito no ADR 001 |
 | Observabilidade | Logs no stdout. Coleta de métricas fora do escopo; `/metrics` não é exposto |
@@ -167,6 +211,7 @@ src/
 | DOKS | Kubernetes gerenciado | Ver "Restrições para o provisionamento" | externo — DigitalOcean |
 | Managed PostgreSQL | Banco gerenciado | TLS obrigatório; endereço privado só na mesma VPC; 22 conexões em 1 GiB (Verificado, 2026-12-15) | externo — DigitalOcean |
 | Load Balancer | Criado pelo Service do Kubernetes | Não muda de VPC (Verificado, 2026-12-15). O IP público muda se o Service for recriado. Cobrado à parte do cluster | externo — DigitalOcean |
+| AWS (EKS, RDS, S3) | Fase 2, redundância | Ativação manual; só o S3 fica permanente | externo — AWS |
 | Docker Hub | Registry de imagens | [100 downloads anônimos a cada 6 h](https://docs.docker.com/docker-hub/usage/pulls/) por IPv4; acima disso, erro 429 (Verificado, 2026-12-15) | externo — Docker |
 | jsDelivr | CDN | O navegador carrega dele o Bootstrap e os ícones | externo |
 
@@ -214,3 +259,5 @@ Não há login. Quem possui o token de edição de um evento pode alterá-lo.
 | 001 | Exposição em HTTP pelo IP do Load Balancer, sem domínio | 2026-12-15 | aceito | [ADR 001](adrs/001-exposicao-http-pelo-ip-do-load-balancer.md) |
 | 002 | Migrations com Alembic em um Job antes de cada deploy | 2026-12-15 | aceito | [ADR 002](adrs/002-migrations-com-alembic-em-job.md) |
 | 003 | Postgres na VPC do cluster, acessível só pelo cluster | 2026-12-15 | aceito | [ADR 003](adrs/003-postgres-na-vpc-acessivel-so-pelo-cluster.md) |
+| 004 | Redundância na AWS criada sob demanda, a partir de cópia diária do banco | 2026-12-15 | aceito | [ADR 004](adrs/004-redundancia-na-aws-sob-demanda.md) |
+| 005 | Terraform apenas na AWS; DigitalOcean por linha de comando | 2026-12-15 | aceito | [ADR 005](adrs/005-terraform-apenas-na-aws.md) |
