@@ -28,6 +28,15 @@ sem objeção) e **Verificado** (consultado na fonte, com data).
 | Ferramentas de build | Imagem de contêiner (Dockerfile ainda não existe) |
 | Gerenciador de pacotes | `uv` (`pyproject.toml` e `uv.lock`) |
 | Registry de imagem | Docker Hub (Decidido), imagem pública (Premissa) |
+| Nome da imagem | `vento123/evento-encontros-tech` (Decidido), a mesma para a aplicação e o Job de migration |
+| Tag da imagem | Formato `MAJOR.MINOR.PATCH`, igual à versão do `pyproject.toml` (hoje `0.1.0`), nunca sobrescrita; `latest` não é usada nos manifestos (Decidido) |
+
+**Nova versão da imagem:** a primeira imagem publicada é a `0.1.0`. A partir da segunda, toda imagem criada
+para publicação incrementa antes a versão no `pyproject.toml` e no `uv.lock`, para nunca repetir uma tag
+(Decidido). O incremento é sempre no `MINOR`
+(`0.1.0` → `0.2.0`), inclusive em correções (Decidido). O `MAJOR` só muda quando quem publica indicar (Premissa).
+`SERVICE_VERSION` recebe a mesma versão da tag, para logs e métricas mostrarem a versão em execução
+(Decidido). Ainda não aplicado: o valor padrão no código é `1.0.0`.
 
 As versões do Kubernetes e do Postgres são premissa: as mais recentes disponíveis. Verificado em
 2026-12-15: [DOKS 1.37](https://docs.digitalocean.com/products/kubernetes/details/supported-releases/)
@@ -213,7 +222,8 @@ src/
 | Load Balancer | Criado pelo Service do Kubernetes | Não muda de VPC (Verificado, 2026-12-15). O IP público muda se o Service for recriado. Cobrado à parte do cluster | externo — DigitalOcean |
 | AWS (EKS, RDS, S3) | Fase 2, redundância | Ativação manual; só o S3 fica permanente | externo — AWS |
 | Docker Hub | Registry de imagens | [100 downloads anônimos a cada 6 h](https://docs.docker.com/docker-hub/usage/pulls/) por IPv4; acima disso, erro 429 (Verificado, 2026-12-15) | externo — Docker |
-| jsDelivr | CDN | O navegador carrega dele o Bootstrap e os ícones | externo |
+| jsDelivr | CDN | O navegador carrega dele o Bootstrap 5.3.0 e os ícones, estes sem versão fixa: podem mudar sem deploy | externo |
+| Google Fonts | CDN | O navegador carrega dele a fonte Inter | externo — Google |
 
 ---
 
