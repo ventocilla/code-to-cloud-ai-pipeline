@@ -86,12 +86,26 @@ flowchart TB
 | Exposição | Service `LoadBalancer`, HTTP pelo IP — [ADR 001](adrs/001-exposicao-http-pelo-ip-do-load-balancer.md) | Decidido |
 | Aplicação | Deployment com **2 réplicas** no mesmo nó (Decidido), para atualizar sem interrupção; 2 processos do gunicorn em cada (Premissa) | Decidido |
 | Capacidade do nó | Comporta 2 réplicas, mais uma temporária na atualização, o Job de migration e os componentes do Kubernetes. Rever na fase 3, por causa do Vault | Premissa |
+| Manifestos | `k8s/`, aplicados em ordem, com o Job antes da aplicação; passo a passo em [`k8s/README.md`](../k8s/README.md) | Decidido |
+| Recursos por pod | Reserva de 50m de CPU e 128Mi de memória, limite de 256Mi. Uso medido de cerca de 110 MB, com pouca carga (2026-12-17) | Premissa |
+| Execução | Sem root, sistema de arquivos somente leitura, sem capabilities | Premissa |
 | Probes | Liveness em `/health/live` (não consulta o banco); readiness em `/health/ready` (503 sem banco) | Premissa |
 | Migrations | Job com Alembic antes de atualizar a aplicação — [ADR 002](adrs/002-migrations-com-alembic-em-job.md) | Decidido |
 | Banco | Postgres gerenciado, acessível só pelo cluster — [ADR 003](adrs/003-postgres-na-vpc-acessivel-so-pelo-cluster.md) | Decidido |
 | Dimensão do banco | Nó único, sem standby | Premissa |
-| Segredos | `DATABASE_URL` e `SECRET_KEY` em um Secret do Kubernetes, criado por linha de comando e fora do repositório, até a fase 3 — [ADR 007](adrs/007-secrets-do-kubernetes-ate-a-fase-3.md). Demais variáveis em ConfigMap | Decidido; ConfigMap Premissa |
+| Segredos | `DATABASE_URL` e `SECRET_KEY` no Secret `encontros-tech-secrets` (chaves `database-url` e `secret-key`), criado por linha de comando e fora do repositório, até a fase 3 — [ADR 007](adrs/007-secrets-do-kubernetes-ate-a-fase-3.md). Demais variáveis em ConfigMap | Decidido; ConfigMap Premissa |
 | Ambientes | Um só na nuvem; desenvolvimento local com Docker Compose (`compose.yaml`), na mesma ordem do deploy: banco, migrations, aplicação | Premissa |
+
+### Escolhas dos manifestos
+
+- **Job de migration.** A aplicação não cria tabelas, então o Job é obrigatório: sem ele, os pods sobem,
+  mas as páginas que consultam eventos retornam erro 500. Roda antes da aplicação e de novo a cada versão
+  que muda o banco ([ADR 002](adrs/002-migrations-com-alembic-em-job.md)).
+- **Sem PodDisruptionBudget.** Ele reserva um mínimo de pods durante a manutenção de um nó, e depende de
+  outro nó para receber os substitutos. Com um nó só, travaria a manutenção, e não protege contra a queda
+  do nó. Reavaliar se o cluster passar a ter dois nós ou mais.
+- **Sem Ingress.** Há um único serviço, em HTTP pelo IP
+  ([ADR 001](adrs/001-exposicao-http-pelo-ip-do-load-balancer.md)).
 
 ### Restrições para o provisionamento
 
@@ -182,6 +196,7 @@ Pontos a tratar nos manifestos (verificados na documentação e no chart 0.35.0 
 
 ```
 alembic.ini          # configuração das migrations
+k8s/                 # manifestos do Kubernetes
 src/
 ├── main.py          # criação da aplicação Flask
 ├── core/            # configuração, banco e logging
@@ -209,7 +224,6 @@ src/
 | Pendência | O que destrava |
 |---|---|
 | A regra que libera o cluster no banco cobre os IPs dos pods? A documentação não diz | Testar a conexão a partir de um pod no primeiro deploy; alternativa no ADR 003 |
-| Manifestos Kubernetes não existem | Próxima etapa, a partir deste documento |
 | Fase 3: onde guardar as chaves de desbloqueio e o token inicial do Vault | Definir antes de instalar o Vault; nunca no repositório |
 | Fase 3: TLS entre os pods e o Vault, e recusa de pods sem credenciais | Definir ao especificar os manifestos da fase 3 |
 | Fase 2: o plano da conta AWS permite EKS e RDS? O plano gratuito [restringe serviços](https://aws.amazon.com/free/free-tier-faqs/) e [termina em 6 meses ou ao fim dos créditos](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) (Verificado, 2026-12-15) | Conferir o plano no console da AWS antes de iniciar a fase 2 |

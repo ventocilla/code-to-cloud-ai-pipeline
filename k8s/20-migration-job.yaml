@@ -1,0 +1,61 @@
+# Aplica as migrations antes da aplicação (ADR 002).
+# A versão faz parte do nome porque o Job não aceita troca de imagem depois de criado.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: encontros-tech-migrate-0-1-0
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: encontros-tech
+    app.kubernetes.io/component: migration
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: encontros-tech
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: encontros-tech
+        app.kubernetes.io/component: migration
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/part-of: encontros-tech
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: vento123/evento-encontros-tech:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: encontros-tech-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: encontros-tech-secrets
+                  key: database-url
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: encontros-tech-secrets
+                  key: secret-key
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

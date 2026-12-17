@@ -1,0 +1,19 @@
+# HTTP pelo IP público, sem Ingress, domínio ou TLS (ADR 001)
+apiVersion: v1
+kind: Service
+metadata:
+  name: encontros-tech
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: encontros-tech
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: encontros-tech
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: encontros-tech
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

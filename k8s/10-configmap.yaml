@@ -1,0 +1,17 @@
+# Só configuração comum. DATABASE_URL e SECRET_KEY ficam no Secret
+# encontros-tech-secrets, criado por linha de comando (ver README.md)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: encontros-tech-config
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: encontros-tech
+    app.kubernetes.io/part-of: encontros-tech
+data:
+  APP_TITLE: "Encontros Tech"
+  DEBUG: "false"
+  LOG_FORMAT: "simple"
+  LOG_LEVEL: "INFO"
+  SERVICE_NAME: "encontros-tech"
+  WEB_CONCURRENCY: "2" # processos do gunicorn; cada um usa 1 conexão com o banco
