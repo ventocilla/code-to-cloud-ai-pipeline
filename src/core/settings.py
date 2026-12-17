@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     
     # Telemetry
     SERVICE_NAME: str = os.getenv("SERVICE_NAME", "encontros-tech")
-    SERVICE_VERSION: str = os.getenv("SERVICE_VERSION", "1.0.0")
+    SERVICE_VERSION: str = os.getenv("SERVICE_VERSION", "dev")  # na imagem, é a versão da tag
     
     # Diretório para métricas Prometheus em ambiente multiprocessing (Gunicorn)
     PROMETHEUS_MULTIPROC_DIR: str = os.getenv("PROMETHEUS_MULTIPROC_DIR", "/tmp/prometheus_multiproc")

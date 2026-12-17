@@ -1,0 +1,11 @@
+# Só entra no build o que está liberado aqui
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!src
+
+src/tests
+src/.env*
+**/__pycache__
+**/*.pyc

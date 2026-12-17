@@ -22,10 +22,10 @@ sem objeção) e **Verificado** (consultado na fonte, com data).
 |---|---|
 | Linguagem principal | Python `>=3.12,<3.14` (`.python-version`: 3.12) |
 | Runtime / plataforma | Contêiner em Kubernetes gerenciado da DigitalOcean (DOKS) **1.37** |
-| Framework principal | Flask 3.0.0, servido por gunicorn 21.2.0 |
-| Acesso a dados | SQLAlchemy 2.0.43, psycopg2 2.9.10, Alembic 1.20.1 |
+| Framework principal | Flask 3.1.3, servido por gunicorn 23.0.0 |
+| Acesso a dados | SQLAlchemy 2.0.43, psycopg2 2.9.13, Alembic 1.20.1 |
 | Banco de dados | **PostgreSQL 18** gerenciado da DigitalOcean |
-| Ferramentas de build | Imagem de contêiner (Dockerfile ainda não existe) |
+| Ferramentas de build | Imagem de contêiner em dois estágios (`Dockerfile`), sobre `python:3.12.16-alpine3.25`, executada sem root |
 | Gerenciador de pacotes | `uv` (`pyproject.toml` e `uv.lock`) |
 | Registry de imagem | Docker Hub (Decidido), imagem pública (Premissa) |
 | Nome da imagem | `vento123/evento-encontros-tech` (Decidido), a mesma para a aplicação e o Job de migration |
@@ -36,7 +36,7 @@ para publicação incrementa antes a versão no `pyproject.toml` e no `uv.lock`,
 (Decidido). O incremento é sempre no `MINOR`
 (`0.1.0` → `0.2.0`), inclusive em correções (Decidido). O `MAJOR` só muda quando quem publica indicar (Premissa).
 `SERVICE_VERSION` recebe a mesma versão da tag, para logs e métricas mostrarem a versão em execução
-(Decidido). Ainda não aplicado: o valor padrão no código é `1.0.0`.
+(Decidido). É definida no build, com `--build-arg VERSION=<tag>`; sem isso, vale `dev`.
 
 As versões do Kubernetes e do Postgres são premissa: as mais recentes disponíveis. Verificado em
 2026-12-15: [DOKS 1.37](https://docs.digitalocean.com/products/kubernetes/details/supported-releases/)
@@ -88,7 +88,7 @@ flowchart TB
 | Banco | Postgres gerenciado, acessível só pelo cluster — [ADR 003](adrs/003-postgres-na-vpc-acessivel-so-pelo-cluster.md) | Decidido |
 | Dimensão do banco | Nó único, sem standby | Premissa |
 | Segredos | `DATABASE_URL` e `SECRET_KEY` em um Secret do Kubernetes; demais variáveis em configuração comum | Premissa |
-| Ambientes | Um só | Premissa |
+| Ambientes | Um só na nuvem; desenvolvimento local com Docker Compose (`compose.yaml`), na mesma ordem do deploy: banco, migrations, aplicação | Premissa |
 
 ### Restrições para o provisionamento
 
@@ -193,9 +193,10 @@ src/
 | Pendência | O que destrava |
 |---|---|
 | A regra que libera o cluster no banco cobre os IPs dos pods? A documentação não diz | Testar a conexão a partir de um pod no primeiro deploy; alternativa no ADR 003 |
-| Dockerfile e manifestos Kubernetes não existem | Próxima etapa, a partir deste documento |
+| Manifestos Kubernetes não existem | Próxima etapa, a partir deste documento |
 | Fase 2: o plano da conta AWS permite EKS e RDS? O plano gratuito [restringe serviços](https://aws.amazon.com/free/free-tier-faqs/) e [termina em 6 meses ou ao fim dos créditos](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) (Verificado, 2026-12-15) | Conferir o plano no console da AWS antes de iniciar a fase 2 |
 | Fase 2: como devolver os dados à DigitalOcean após uma falha | Definir na especificação da fase 2 |
+| [CVE-2026-152923](https://osv.dev/vulnerability/CVE-2026-152923) no SQLite da imagem, sem correção no Alpine e não apontada pelo Docker Scout. Aceita por ora: a aplicação usa Postgres e não carrega o SQLite (Verificado, 2026-12-17) | Conferir se o Alpine já tem a correção antes de publicar a `0.1.0`; o build a aplica com `apk upgrade` |
 | O campo `technologies` é aceito, mas não é salvo no banco | Decisão de produto; exigiria uma migration |
 
 ---

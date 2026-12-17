@@ -1,0 +1,52 @@
+# Ambiente de desenvolvimento: docker compose up --build
+# As credenciais padrão servem só para uso local; para trocá-las, crie um .env a partir de .env.exemple
+
+x-app: &app
+  image: encontros-tech:dev
+  build: .
+  environment:
+    DATABASE_URL: postgresql://${POSTGRES_USER:-encontros_tech}:${POSTGRES_PASSWORD:-encontros_tech}@db:5432/${POSTGRES_DB:-encontros_tech}
+    SECRET_KEY: ${SECRET_KEY:-chave-apenas-para-desenvolvimento}
+    DEBUG: ${DEBUG:-false}
+
+services:
+  db:
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-encontros_tech}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-encontros_tech}
+      POSTGRES_DB: ${POSTGRES_DB:-encontros_tech}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # -h força TCP: durante a inicialização o Postgres só responde pelo socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Equivale ao Job que roda antes de cada deploy no Kubernetes (ADR 002)
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
