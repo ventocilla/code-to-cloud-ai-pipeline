@@ -1,9 +1,9 @@
 ---
 adr_number: "006"
-status: aceito
+status: obsoleto
 created: 2026-12-17
 supersedes: ""
-superseded_by: ""
+superseded_by: "007"
 ---
 
 # ADR 006: Vault no lugar dos Secrets do Kubernetes
