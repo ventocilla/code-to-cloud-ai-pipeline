@@ -82,8 +82,6 @@ def test_get_events_with_search_filter():
     # Mock the query chain with search filter
     mock_query = mock_db.query.return_value
     mock_filter = mock_query.filter.return_value
-    mock_order_by = mock_filter.order_by.return_value
-    mock_offset = mock_order_by.offset.return_value
     
     # Act
     event_service.get_events(db=mock_db, search="Python")

@@ -1,7 +1,4 @@
 from flask import Blueprint, request, jsonify, abort
-from sqlalchemy.orm import Session
-from typing import List, Optional
-import json
 
 from services import event_service
 from services.event_service import EventNotFoundError

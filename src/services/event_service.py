@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from models.event import Event
 from schemas.event import EventCreate, EventUpdate
-from typing import List, Optional
+from typing import Optional
 from core.logging import get_logger, log_database_operation, log_business_event
 
 logger = get_logger("event_service")

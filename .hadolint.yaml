@@ -1,0 +1,8 @@
+ignored:
+  - DL3018   # a versão é fixada na imagem base, não pacote a pacote
+
+failure-threshold: warning
+
+trustedRegistries:
+  - docker.io
+  - ghcr.io

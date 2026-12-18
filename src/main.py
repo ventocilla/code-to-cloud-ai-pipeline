@@ -4,7 +4,7 @@ from prometheus_flask_exporter import PrometheusMetrics
 import time
 
 from core.settings import settings
-from core.logging import setup_logging, get_logger, log_request
+from core.logging import setup_logging, log_request
 
 # Configurar sistema de logging
 use_colors = settings.LOG_FORMAT == "colored"
@@ -56,7 +56,7 @@ def after_request(response):
     return response
 
 # Importar e registrar blueprints
-from routers import api_router, health_router, page_router
+from routers import api_router, health_router, page_router  # noqa: E402
 app.register_blueprint(api_router.bp, url_prefix='/api/events')
 app.register_blueprint(page_router.bp)
 app.register_blueprint(health_router.bp)

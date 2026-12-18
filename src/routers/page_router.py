@@ -1,6 +1,4 @@
-from flask import Blueprint, request, render_template, redirect, url_for, flash
-from sqlalchemy.orm import Session
-from typing import Optional
+from flask import Blueprint, request, render_template, redirect, flash
 import datetime
 import socket
 
