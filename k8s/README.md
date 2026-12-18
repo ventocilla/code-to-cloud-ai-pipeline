@@ -7,7 +7,7 @@ Aplique nesta ordem. **Não use `kubectl apply -f k8s/`**: a aplicação subiria
 kubectl apply -f k8s/00-namespace.yaml -f k8s/10-configmap.yaml
 
 # 2. Credenciais. O valor é digitado, para não ficar no histórico do terminal
-#    postgresql://usuario:senha@endereco-privado:porta/banco?sslmode=require
+#    postgresql://usuario:senha@servidor.postgres.database.azure.com:5432/banco?sslmode=require
 read -rs DATABASE_URL
 kubectl -n encontros-tech create secret generic encontros-tech-secrets \
   --from-literal=database-url="$DATABASE_URL" \

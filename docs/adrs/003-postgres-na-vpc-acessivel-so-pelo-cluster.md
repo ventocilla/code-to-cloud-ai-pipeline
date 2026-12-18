@@ -1,9 +1,9 @@
 ---
 adr_number: "003"
-status: aceito
+status: obsoleto
 created: 2026-12-15
 supersedes: ""
-superseded_by: ""
+superseded_by: "009"
 ---
 
 # ADR 003: Postgres na VPC do cluster, acessível só pelo cluster

@@ -1,9 +1,9 @@
 ---
 adr_number: "005"
-status: aceito
+status: obsoleto
 created: 2026-12-15
 supersedes: ""
-superseded_by: ""
+superseded_by: "008"
 ---
 
 # ADR 005: Terraform apenas na AWS; DigitalOcean por linha de comando
