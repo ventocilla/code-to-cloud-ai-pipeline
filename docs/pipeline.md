@@ -1,11 +1,11 @@
 ---
 spec_format_version: 2
-projeto: encontros-tech
+projeto: code-to-cloud-ai-pipeline
 date_created: 2026-12-17
-last_updated: 2026-12-18
+last_updated: 2026-12-19
 ---
 
-# Especificação da pipeline — encontros-tech
+# Especificação da pipeline — code-to-cloud-ai-pipeline
 
 > Contrato da pipeline de CI/CD do projeto, neutro de plataforma. Criado e mantido pela skill
 > `especificar-pipeline`; implementado a partir dele.
@@ -22,7 +22,7 @@ last_updated: 2026-12-18
 Valida cada proposta de mudança e, a cada mudança na branch principal, publica a imagem (quando ela
 muda) e implanta a versão atual em produção, sem aprovação manual. [usuário]
 
-A pipeline roda em um repositório novo, `encontros-tech`, na conta https://github.com/ventocilla. [usuário]
+A pipeline roda em um repositório novo, `code-to-cloud-ai-pipeline`, na conta https://github.com/ventocilla. [usuário]
 
 | Pipeline | Eventos de disparo | O que entrega |
 |---|---|---|

@@ -1,6 +1,6 @@
 # TRD — Technical Requirements Document
 
-> Documento técnico global do projeto. Criado e atualizado via skill `escrever-trd`.
+> Documento técnico global do projeto code-to-cloud-ai-pipeline (aplicação de exemplo: Encontros Tech). Criado e atualizado via skill `escrever-trd`.
 > Cobre o que é global e estável; o detalhe de cada decisão fica nos ADRs.
 >
 > **Origem:** brainstorm de arquitetura de deploy de 2026-12-15. Projeto didático e de portfólio, com

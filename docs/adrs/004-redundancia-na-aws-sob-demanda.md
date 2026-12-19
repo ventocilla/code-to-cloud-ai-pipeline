@@ -8,6 +8,8 @@ superseded_by: ""
 
 # ADR 004: Redundância na AWS criada sob demanda, a partir de cópia diária do banco
 
+> **Nota de 2026-12-19:** a fase 1 passou da DigitalOcean para a Azure ([ADR 008](008-azure-como-ambiente-principal.md)), e o ADR 003, citado abaixo, foi substituído pelo [ADR 009](009-postgres-com-acesso-privado-na-vnet.md). Onde este texto diz DigitalOcean, leia Azure. A decisão de manter a redundância na AWS, sob demanda, continua valendo. O texto original abaixo não foi alterado.
+
 ## Contexto
 
 Na fase 2, o projeto precisa de redundância em outro provedor, a AWS, caso a DigitalOcean fique
