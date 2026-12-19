@@ -1,0 +1,68 @@
+# Gates de docs/pipeline.md (GATE-001 a GATE-005).
+# Reutilizado pelo CI (proposta de mudança) e pelo estágio verificar da Entrega,
+# para a mesma regra valer nos dois lugares.
+name: Gates
+
+on:
+  workflow_call:
+    inputs:
+      base-sha:
+        description: Commit anterior, para saber se a imagem mudou. Vazio = imagem inalterada
+        type: string
+        default: ""
+    outputs:
+      versao:
+        description: Versão do projeto (pyproject.toml)
+        value: ${{ jobs.gates.outputs.versao }}
+      imagem-mudou:
+        description: "true se o contexto de build da imagem mudou"
+        value: ${{ jobs.gates.outputs.imagem-mudou }}
+
+permissions:
+  contents: read # SEC-001
+
+env:
+  IMAGEM: vento123/evento-encontros-tech
+  K8S_VERSAO: "1.37.2" # versão do AKS (docs/trd.md)
+  # Imagens oficiais presas por digest: Hadolint v2.16.1 e kubeconform v0.8.0
+  HADOLINT: ghcr.io/hadolint/hadolint@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
+  KUBECONFORM: ghcr.io/yannh/kubeconform@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+      imagem-mudou: ${{ steps.versao.outputs.imagem-mudou }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (consultado em 2026-12-18)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (consultado em 2026-12-18)
+        with:
+          version: "0.13.17"
+          enable-cache: true
+
+      - name: Instalar dependências
+        run: uv sync --frozen
+
+      - name: Testes # GATE-001
+        run: uv run pytest
+
+      - name: Lint do Python (Ruff) # GATE-002
+        run: uv run ruff check .
+
+      - name: Lint do Dockerfile (Hadolint) # GATE-002
+        run: docker run --rm -i -v "$PWD/.hadolint.yaml:/.hadolint.yaml:ro" "$HADOLINT" hadolint --config /.hadolint.yaml - < Dockerfile
+
+      - name: Manifestos do Kubernetes, sem cluster (kubeconform) # GATE-003
+        run: docker run --rm -v "$PWD/k8s:/k8s:ro" "$KUBECONFORM" -strict -summary -kubernetes-version "$K8S_VERSAO" /k8s
+
+      - name: Versão dos manifestos e tag nova # GATE-004 e GATE-005
+        id: versao
+        run: .github/scripts/gates-versao.sh "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ inputs.base-sha }}
