@@ -2,7 +2,7 @@
 spec_format_version: 2
 projeto: code-to-cloud-ai-pipeline
 date_created: 2026-12-17
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Especificação da pipeline — code-to-cloud-ai-pipeline
