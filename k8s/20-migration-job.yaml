@@ -3,12 +3,12 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: encontros-tech-migrate-0-1-0
+  name: encontros-tech-migrate-0-2-0
   namespace: encontros-tech
   labels:
     app.kubernetes.io/name: encontros-tech
     app.kubernetes.io/component: migration
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "0.2.0"
     app.kubernetes.io/part-of: encontros-tech
 spec:
   backoffLimit: 3
@@ -18,7 +18,7 @@ spec:
       labels:
         app.kubernetes.io/name: encontros-tech
         app.kubernetes.io/component: migration
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "0.2.0"
         app.kubernetes.io/part-of: encontros-tech
     spec:
       restartPolicy: Never
@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: vento123/evento-encontros-tech:0.1.0
+          image: vento123/evento-encontros-tech:0.2.0
           imagePullPolicy: IfNotPresent
           command: ["alembic", "upgrade", "head"]
           envFrom:

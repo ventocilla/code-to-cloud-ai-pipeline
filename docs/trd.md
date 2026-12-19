@@ -29,7 +29,7 @@ sem objeção) e **Verificado** (consultado na fonte, com data).
 | Gerenciador de pacotes | `uv` (`pyproject.toml` e `uv.lock`) |
 | Registry de imagem | Docker Hub (Decidido), imagem pública (Premissa) |
 | Nome da imagem | `vento123/evento-encontros-tech` (Decidido), a mesma para a aplicação e o Job de migration |
-| Tag da imagem | Formato `MAJOR.MINOR.PATCH`, igual à versão do `pyproject.toml` (hoje `0.1.0`), nunca sobrescrita; `latest` não é usada nos manifestos (Decidido) |
+| Tag da imagem | Formato `MAJOR.MINOR.PATCH`, igual à versão do `pyproject.toml` (hoje `0.2.0`), nunca sobrescrita; `latest` não é usada nos manifestos (Decidido) |
 
 **Nova versão da imagem:** a primeira imagem publicada é a `0.1.0`. A partir da segunda, toda imagem criada
 para publicação incrementa antes a versão no `pyproject.toml` e no `uv.lock`, para nunca repetir uma tag
