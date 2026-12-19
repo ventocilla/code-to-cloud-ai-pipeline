@@ -219,3 +219,13 @@ __marimo__/
 .postgres-data
 
 kubeconfig
+
+# Credenciais, chaves e estado de infraestrutura (higiene do repositório público)
+*.pem
+*.key
+*.kubeconfig
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.env.local
