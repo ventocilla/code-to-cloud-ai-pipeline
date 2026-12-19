@@ -35,14 +35,14 @@ Do código à nuvem: uma aplicação web em Flask levada a container, a Kubernet
 docker compose up --build          # app em http://127.0.0.1:8000
 ```
 
-Sem Docker Compose, copie `.env.exemple` para `.env` e:
+Sem Docker Compose, copie `.env.exemple` para `.env` (a `DATABASE_URL` é obrigatória) e:
 
 ```bash
 uv sync --frozen
 uv run pytest                      # testes
 ```
 
-Construir a imagem: `docker build --build-arg VERSION=0.1.0 -t encontros-tech:dev .`
+Construir a imagem: `docker build --build-arg VERSION=0.2.0 -t encontros-tech:dev .`
 
 ## Créditos
 

@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: encontros-tech
     app.kubernetes.io/component: web
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "0.2.0"
     app.kubernetes.io/part-of: encontros-tech
 spec:
   replicas: 2
@@ -24,7 +24,7 @@ spec:
       labels:
         app.kubernetes.io/name: encontros-tech
         app.kubernetes.io/component: web
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "0.2.0"
         app.kubernetes.io/part-of: encontros-tech
     spec:
       automountServiceAccountToken: false
@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: vento123/evento-encontros-tech:0.1.0
+          image: vento123/evento-encontros-tech:0.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

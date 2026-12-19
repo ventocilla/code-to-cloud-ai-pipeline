@@ -16,7 +16,7 @@ unset DATABASE_URL
 
 # 3. Migrations. Se falhar, não siga para o passo 4
 kubectl apply -f k8s/20-migration-job.yaml
-kubectl -n encontros-tech wait --for=condition=complete job/encontros-tech-migrate-0-1-0 --timeout=300s
+kubectl -n encontros-tech wait --for=condition=complete job/encontros-tech-migrate-0-2-0 --timeout=300s
 
 # 4. Aplicação
 kubectl apply -f k8s/30-deployment.yaml -f k8s/40-service.yaml
@@ -26,7 +26,7 @@ kubectl -n encontros-tech rollout status deployment/encontros-tech
 kubectl -n encontros-tech get service encontros-tech
 ```
 
-**Nova versão:** troque `0.1.0` na imagem e nos labels do Job e do Deployment, e `0-1-0` no nome do Job.
+**Nova versão:** troque `0.2.0` na imagem e nos labels do Job e do Deployment, e `0-2-0` no nome do Job.
 Depois, repita os passos 3 e 4.
 
 **Mudou o ConfigMap ou o Secret?** Os pods só leem o valor novo depois de

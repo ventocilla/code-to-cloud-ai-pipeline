@@ -8,7 +8,8 @@ load_dotenv()
 
 class Settings(BaseSettings):
     # Database
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://encontros_tech:encontros_tech@localhost:5432/encontros_tech")
+    # Sem valor padrão: a aplicação não sobe se a variável não for definida
+    DATABASE_URL: str = Field(min_length=1)
     
     # Application
     APP_TITLE: str = os.getenv("APP_TITLE", "Encontros Tech")
