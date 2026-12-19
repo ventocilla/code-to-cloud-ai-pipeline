@@ -2,7 +2,7 @@
 spec_format_version: 2
 projeto: encontros-tech
 date_created: 2026-12-17
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 ---
 
 # Especificação da pipeline — encontros-tech
@@ -105,7 +105,7 @@ nova (GATE-004).
 |---|---|---|---|---|
 | SEC-001 | Todos | Repositório do projeto | Leitura [usuário] | Identidade própria da pipeline |
 | SEC-002 | publicar | Registry de imagens (Docker Hub) | Escrita de imagens [usuário] | Estática: a federação exige plano pago de organização [busca: docs.docker.com/platform-release-notes, 2026-12-17] |
-| SEC-003 | implantar | Cluster de produção | Implantar somente no namespace `encontros-tech` [usuário] | Estática: arquivo `kubeconfig` próprio da pipeline, nunca o de administrador [usuário] |
+| SEC-003 | implantar | Cluster de produção | Implantar somente no namespace `encontros-tech` [usuário] | Estática: arquivo `kubeconfig` próprio da pipeline, com o token permanente do ServiceAccount `pipeline-deploy`, nunca o de administrador. O AKS limita token temporário a 24 h, então não há credencial de 90 dias [usuário; busca: aviso do AKS ao pedir 2160h, 2026-12-18] |
 
 O namespace e o Secret com as credenciais da aplicação são criados fora da pipeline, que não lê os
 valores dele para si. [usuário]
@@ -117,7 +117,7 @@ valores dele para si. [usuário]
 | ID | Dado | Serve a | Guardado em | Quem pode ler | Quem fornece o valor | Validade e renovação |
 |---|---|---|---|---|---|---|
 | DATA-001 | Token de escrita no registry | SEC-002 | Cofre de segredos da plataforma de CI | Só o estágio publicar; nunca proposta de mudança [usuário] | Responsável pelo projeto | 90 dias, renovação manual [usuário]. O token vale para todos os repositórios da conta [busca: docs.docker.com/security/access-tokens/personal-access-tokens, 2026-12-17] |
-| DATA-002 | `kubeconfig` de acesso ao cluster | SEC-003 | Cofre de segredos da plataforma de CI | Só o estágio implantar; nunca proposta de mudança [usuário] | Responsável pelo projeto | 90 dias, renovação manual [usuário] |
+| DATA-002 | `kubeconfig` de acesso ao cluster | SEC-003 | Cofre de segredos da plataforma de CI | Só o estágio implantar; nunca proposta de mudança [usuário] | Responsável pelo projeto | Sem expiração própria; rotação manual a cada 90 dias, apagando e recriando o Secret do token no cluster e regravando o secret da plataforma de CI [usuário] |
 
 Nenhum dado desta seção aparece em log, artefato ou imagem.
 
@@ -146,8 +146,7 @@ Nenhum dado desta seção aparece em log, artefato ou imagem.
 
 ## Pendências
 
-- **Prazo de 90 dias no AKS (DATA-002):** falta conferir se o cluster emite credencial com essa duração.
-  Destrava na implementação; se não aceitar, a alternativa é decidida pelo usuário antes de ser usada.
+Nenhuma.
 
 ---
 
