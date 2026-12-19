@@ -152,6 +152,7 @@ jobs:
             sleep 10
           done
           [[ "$codigo" == 200 ]]
-          imagens="$(kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=encontros-tech,app.kubernetes.io/component=web -o jsonpath='{range .items[*]}{.spec.containers[0].image}{"\n"}{end}' | sort -u)"
+          # pods antigos ainda em término (deletionTimestamp) não contam
+          imagens="$(kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=encontros-tech,app.kubernetes.io/component=web -o go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{(index .spec.containers 0).image}}{{"\n"}}{{end}}{{end}}' | sort -u)"
           echo "imagens em execução: ${imagens}"
           [[ "$imagens" == "${IMAGEM}:${VERSAO}" ]]
