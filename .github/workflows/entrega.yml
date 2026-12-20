@@ -1,10 +1,11 @@
-# Entrega de docs/pipeline.md: a cada mudança na main publica a imagem (se mudou) e implanta.
-# Retentativa de deploy: `gh run rerun --failed`. Reexecutar o workflow inteiro depois de uma
-# publicação bem-sucedida falha no GATE-004, porque a tag já existe.
+# Entrega (CD) de docs/pipeline.md: implanta o que o CI validou e publicou na main.
+# Retentativa de deploy: `gh run rerun --failed`.
 name: Entrega
 
 on:
-  push:
+  workflow_run: # começa quando o CI da main termina
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch: # rollback manual: reimplanta uma versão já publicada
     inputs:
@@ -22,69 +23,38 @@ concurrency: # uma entrega por vez, em fila; deploy em andamento nunca é cancel
 
 env:
   IMAGEM: vento123/evento-encontros-tech
-  DOCKERHUB_USUARIO: vento123
   NAMESPACE: encontros-tech
 
 jobs:
-  verificar: # gates conferidos de novo sobre o conteúdo da main
-    if: github.ref == 'refs/heads/main'
+  verificar: # só no disparo manual; no merge os gates já rodaram no CI
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/gates.yml
-    with:
-      base-sha: ${{ github.event.before }}
-
-  publicar:
-    needs: verificar
-    if: github.event_name == 'push' && needs.verificar.outputs.imagem-mudou == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: publicacao # DATA-001: o token só existe neste ambiente
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (consultado em 2026-12-18)
-        with:
-          persist-credentials: false
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1 (consultado em 2026-12-18)
-
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0 (consultado em 2026-12-18)
-        with:
-          username: ${{ env.DOCKERHUB_USUARIO }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }} # DATA-001, SEC-002
-
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0 (consultado em 2026-12-18)
-        with:
-          context: .
-          push: true
-          tags: ${{ env.IMAGEM }}:${{ needs.verificar.outputs.versao }}
-          build-args: VERSION=${{ needs.verificar.outputs.versao }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: A imagem existe no registry # REQ-001
-        env:
-          VERSAO: ${{ needs.verificar.outputs.versao }}
-        run: |
-          codigo="$(curl -sS -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/${IMAGEM}/tags/${VERSAO}")"
-          echo "Docker Hub: ${IMAGEM}:${VERSAO} -> HTTP ${codigo}"
-          [[ "$codigo" == 200 ]]
 
   implantar:
-    needs: [verificar, publicar]
-    # roda quando verificar passou e publicar passou ou não era necessário
-    if: ${{ !cancelled() && needs.verificar.result == 'success' && (needs.publicar.result == 'success' || needs.publicar.result == 'skipped') }}
+    needs: verificar
+    # só depois de um CI de push deste repositório com sucesso (nunca de PR ou fork), ou de um disparo manual verificado
+    if: >-
+      ${{ !cancelled() && (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository) ||
+        (github.event_name == 'workflow_dispatch' && needs.verificar.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: producao # DATA-002: o kubeconfig só existe neste ambiente
     env:
-      VERSAO_MAIN: ${{ needs.verificar.outputs.versao }}
       VERSAO_ROLLBACK: ${{ inputs.versao }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (consultado em 2026-12-18)
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }} # o commit que o CI validou
           persist-credentials: false
 
       - name: Definir a versão a implantar
         id: alvo
         run: |
+          VERSAO_MAIN="$(sed -nE 's/^version = "([^"]+)"/\1/p' pyproject.toml | head -n 1)"
           if [[ -n "$VERSAO_ROLLBACK" ]]; then
             [[ "$VERSAO_ROLLBACK" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::versão inválida: ${VERSAO_ROLLBACK}"; exit 1; }
             codigo="$(curl -sS -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/${IMAGEM}/tags/${VERSAO_ROLLBACK}")"
