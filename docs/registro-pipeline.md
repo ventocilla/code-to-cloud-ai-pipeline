@@ -12,6 +12,7 @@ Registro do que foi executado na pipeline do GitHub Actions. A regra está em [`
 | Publicação da `0.2.0`, migration e rollout | 2026-12-19 | [PR #6](https://github.com/ventocilla/code-to-cloud-ai-pipeline/pull/6), [run 50523931146](https://github.com/ventocilla/code-to-cloud-ai-pipeline/actions/runs/50523931146) |
 | Rollback para a `0.1.0` | 2026-12-19 | [run 50545446304](https://github.com/ventocilla/code-to-cloud-ai-pipeline/actions/runs/50545446304) |
 | Retorno à `0.2.0` por disparo manual, sem publicar | 2026-12-19 | [run 50546697836](https://github.com/ventocilla/code-to-cloud-ai-pipeline/actions/runs/50546697836) |
+| Publicação da `0.3.0` pelo CI e entrega em seguida | 2026-12-20 | [PR #11](https://github.com/ventocilla/code-to-cloud-ai-pipeline/pull/11), [CI 50576618414](https://github.com/ventocilla/code-to-cloud-ai-pipeline/actions/runs/50576618414), [Entrega 50576737028](https://github.com/ventocilla/code-to-cloud-ai-pipeline/actions/runs/50576737028) |
 
 ## Falha encontrada: verificação do deploy (REQ-002)
 
