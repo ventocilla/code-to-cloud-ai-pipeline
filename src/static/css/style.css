@@ -635,7 +635,7 @@ body {
 @media (prefers-color-scheme: dark) {
   :root {
     /* Invertendo as cores para o modo escuro */
-    --gray-50: #0f172a;       /* Fundo principal escuro */
+    --gray-50: #052e16;       /* Fundo principal escuro (verde) */
     --gray-100: #1e293b;      /* Fundo de componentes */
     --gray-200: #334155;      /* Bordas e divisórias */
     --gray-300: #475569;      /* Texto de placeholder */
