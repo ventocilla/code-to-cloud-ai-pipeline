@@ -1,23 +1,32 @@
-# CI de docs/pipeline.md: valida a proposta de mudança e não publica nada.
+# CI de docs/pipeline.md: valida a proposta de mudança; na main valida de novo e publica a imagem.
+# Reexecutar o workflow inteiro depois de uma publicação bem-sucedida falha no GATE-004 (a tag já existe):
+# use `gh run rerun --failed`.
 name: CI
 
 on:
   pull_request: # sem filtro de paths: o check exigido sempre precisa reportar
+  push:
+    branches: [main]
 
 permissions:
   contents: read # SEC-001
 
-concurrency: # execução nova cancela a anterior
+concurrency: # em PR a execução nova cancela a anterior; na main fica em fila e nada é interrompido
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGEM: vento123/evento-encontros-tech
+  DOCKERHUB_USUARIO: vento123
 
 jobs:
   validar:
     uses: ./.github/workflows/gates.yml
     with:
-      base-sha: ${{ github.event.pull_request.base.sha }}
+      base-sha: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   construir: # imagem construída para conferência, sem publicar
+    if: github.event_name == 'pull_request'
     needs: validar
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,3 +44,38 @@ jobs:
           build-args: VERSION=${{ needs.validar.outputs.versao }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  publicar:
+    needs: validar
+    if: github.event_name == 'push' && needs.validar.outputs.imagem-mudou == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: publicacao # DATA-001: o token só existe neste ambiente
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (consultado em 2026-12-18)
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1 (consultado em 2026-12-18)
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0 (consultado em 2026-12-18)
+        with:
+          username: ${{ env.DOCKERHUB_USUARIO }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }} # DATA-001, SEC-002
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0 (consultado em 2026-12-18)
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGEM }}:${{ needs.validar.outputs.versao }}
+          build-args: VERSION=${{ needs.validar.outputs.versao }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: A imagem existe no registry # REQ-001
+        env:
+          VERSAO: ${{ needs.validar.outputs.versao }}
+        run: |
+          codigo="$(curl -sS -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/${IMAGEM}/tags/${VERSAO}")"
+          echo "Docker Hub: ${IMAGEM}:${VERSAO} -> HTTP ${codigo}"
+          [[ "$codigo" == 200 ]]

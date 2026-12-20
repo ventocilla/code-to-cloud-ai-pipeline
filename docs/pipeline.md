@@ -2,7 +2,7 @@
 spec_format_version: 2
 projeto: code-to-cloud-ai-pipeline
 date_created: 2026-12-17
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 ---
 
 # Especificação da pipeline — code-to-cloud-ai-pipeline
@@ -26,8 +26,8 @@ A pipeline roda em um repositório novo, `code-to-cloud-ai-pipeline`, na conta h
 
 | Pipeline | Eventos de disparo | O que entrega |
 |---|---|---|
-| CI | Proposta de mudança [usuário] | Código, imagem e manifestos validados; nada publicado |
-| Entrega | Toda mudança na branch principal; manual para rollback [usuário] | Imagem publicada, quando mudou, e a versão atual em produção |
+| CI | Proposta de mudança; toda mudança na branch principal [usuário] | Código, imagem e manifestos validados; na branch principal, imagem publicada quando mudou. Proposta de mudança não publica nada |
+| Entrega | Conclusão com sucesso do CI na branch principal; manual para rollback [usuário] | A versão atual em produção |
 
 ---
 
@@ -35,11 +35,11 @@ A pipeline roda em um repositório novo, `code-to-cloud-ai-pipeline`, na conta h
 
 | Pipeline | Estágio | Entrega | Depende de | Roda em |
 |---|---|---|---|---|
-| CI | validar | Testes, lint, manifestos e versão aprovados [usuário] | — | Proposta de mudança |
+| CI | validar | Testes, lint, manifestos e versão aprovados [usuário] | — | Proposta de mudança e mudança na branch principal |
 | CI | construir | Imagem construída para conferência, sem publicar [usuário] | validar | Proposta de mudança |
-| Entrega | verificar | Gates conferidos de novo sobre o conteúdo da branch principal [usuário] | — | Mudança na branch principal |
-| Entrega | publicar | Imagem com a versão nova no registry [usuário] | verificar | Mudança na branch principal que altera a imagem |
-| Entrega | implantar | Migrations aplicadas e, depois, a aplicação atualizada [projeto] | publicar, ou verificar quando não há imagem nova | Toda mudança na branch principal; rollback manual |
+| CI | publicar | Imagem com a versão nova no registry [usuário] | validar | Mudança na branch principal que altera a imagem |
+| Entrega | verificar | Gates conferidos de novo sobre o conteúdo da branch principal [usuário] | — | Disparo manual |
+| Entrega | implantar | Migrations aplicadas e, depois, a aplicação atualizada [projeto] | Conclusão do CI, ou verificar no disparo manual | Toda mudança na branch principal; rollback manual |
 
 Quando a mudança não altera a imagem (só documentação, por exemplo), nada é publicado e a versão atual
 é reaplicada. [usuário]
@@ -51,12 +51,17 @@ flowchart LR
   subgraph PR["Proposta de mudança"]
     validar --> construir
   end
-  subgraph Main["Mudança na branch principal"]
-    verificar --> mudou{imagem mudou?}
-    mudou -- sim --> publicar --> implantar
-    mudou -- não --> implantar
+  subgraph Main["CI na branch principal"]
+    validar2[validar] --> mudou{imagem mudou?}
+    mudou -- sim --> publicar
   end
-  construir -. merge .-> verificar
+  subgraph Entrega["Entrega"]
+    implantar
+    manual[disparo manual] --> verificar --> implantar
+  end
+  publicar --> implantar
+  mudou -- não --> implantar
+  construir -. merge .-> validar2
 ```
 
 ---
@@ -129,7 +134,7 @@ Nenhum dado desta seção aparece em log, artefato ou imagem.
 |---|---|
 | Tempo máximo | CI em até 10 min; entrega em até 15 min [usuário] |
 | Orçamento de execução | Rodar só o necessário; mudança que não altera a imagem não publica [usuário] |
-| Concorrência | Em proposta de mudança, a execução nova cancela a anterior. A entrega roda uma de cada vez, em fila, e um deploy em andamento nunca é cancelado [usuário] |
+| Concorrência | Em proposta de mudança, a execução nova cancela a anterior. Na branch principal, CI e entrega rodam um de cada vez, em fila, e uma publicação ou um deploy em andamento nunca é cancelado [usuário] |
 | Onde executa | Sem exigência de máquina própria [usuário] |
 | Retenção de artefatos | Imagens publicadas são guardadas sempre [usuário] |
 
@@ -139,7 +144,7 @@ Nenhum dado desta seção aparece em log, artefato ou imagem.
 
 | ID | Pipeline | Critério verificável | Como verificar |
 |---|---|---|---|
-| REQ-001 | Entrega (publicar) | A imagem com a versão nova existe no registry [usuário] | Consultar o registry pela tag |
+| REQ-001 | CI (publicar) | A imagem com a versão nova existe no registry [usuário] | Consultar o registry pela tag |
 | REQ-002 | Entrega (implantar) | `/health/ready` responde 200 no IP público e os pods rodam a tag esperada [usuário] | Requisitar o endpoint e conferir a imagem em execução |
 
 ---
