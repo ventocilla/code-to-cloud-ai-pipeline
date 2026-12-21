@@ -65,6 +65,13 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
   pela IA para investigar (pods, logs, eventos, Deployments), e outra **só para o rollback**, usada pelo script,
   que altera apenas Deployments. Nenhuma lê Secrets nem abre `exec` em pods.
 - A IA consulta o Kubernetes por um **MCP de Kubernetes em modo somente leitura**, com a identidade de leitura.
+- **A barreira é o sistema operacional, não o Hermes.** A política de segurança do Hermes diz que o controle de
+  aprovação detecta só padrões destrutivos comuns e não é uma barreira. Por isso o `watch.sh` e a credencial de
+  **rollback** ficam em `/opt/agente`, pertencentes ao `root` e ilegíveis para o usuário que roda o agente, e o
+  script roda por um timer do `systemd`, não pelo cron do Hermes. O agente só tem a credencial de leitura do
+  cluster e o token do GitHub. O `sudo` do usuário do agente exige senha, que o agente não conhece.
+- O modo de aprovação do Hermes é definido explicitamente como `manual`, com lista de bloqueios (`gh pr merge`,
+  `kubectl delete`, `az ... delete`) como proteção contra erro, e não contra um agente hostil.
 - O comportamento do agente é descrito em **skills do Hermes** (diagnosticar queda, abrir proposta de correção,
   tratar issue), e não num texto único de instruções.
 - **Azure, em duas fases**, pela identidade gerenciada da VM, sem segredo guardado: primeiro só leitura (Reader no
@@ -82,13 +89,16 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
 - **Positivas:** a aplicação volta sem depender de alguém estar disponível; fica registro do que aconteceu.
 - **Negativas:** o agente altera o cluster sem aprovação; a VM, o cluster e o banco consomem crédito
   ligados, e o modelo é pago à parte.
+- **Risco aceito no lab:** o usuário do agente lê o token do GitHub e a chave da OpenAI, que ele precisa usar;
+  ambos têm escopo e limite de gasto reduzidos. Para uso real, isolar o agente por contêiner ou outro usuário.
 - **Neutras / trade-offs aceitos:** a issue pode demorar alguns minutos para ser percebida, por causa da consulta
   periódica. Até o merge, a `main` diverge do cluster, e um novo deploy pode
   repetir a falha. Se o nó ou o banco caírem, o agente só avisa e propõe.
 
 ## A confirmar na implementação
 
-- O aviso sai antes do rollback, e o script não para num pedido de confirmação do Hermes.
+- O aviso sai antes do rollback; o script roda fora do Hermes e, por isso, não passa pelo pedido de confirmação.
+- Valor padrão de `approvals.mode` na versão instalada na VM.
 - O token do GitHub do agente não consegue fazer merge na `main`.
 - O que conta como deploy recente (proposta: 15 minutos).
 - Qual MCP de Kubernetes usar e se ele tem modo somente leitura; formato das skills do Hermes; intervalo da
