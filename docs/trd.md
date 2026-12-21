@@ -144,7 +144,9 @@ O crédito do Free Trial termina em **2026-12-27**; depois disso os recursos sã
 ### Agente always-on (decidido, não implementado)
 
 Hermes numa VM na Azure, fora do cluster: testa `/health/ready`, avisa pelo Telegram, faz rollback quando
-um deploy recente derruba a aplicação e abre a proposta de mudança que reverte o código. Desenho, limites e
+um deploy recente derruba a aplicação e abre a proposta de mudança que reverte o código. Também trata issues do
+repositório criadas pelo responsável, abrindo a proposta de correção, e acessa o cluster por identidades
+separadas de leitura e de rollback, sem acesso a Secrets. Desenho, limites e
 acessos em [ADR 010](adrs/010-agente-always-on.md).
 
 ### Fase 2 — Redundância na AWS

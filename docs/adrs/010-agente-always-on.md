@@ -33,6 +33,11 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
 - **Rollback imediato, com aviso, e proposta de mudança depois** — volta mais rápida; o cluster muda sem
   aprovação.
 
+**Gatilho por issue do GitHub**
+
+- **Webhook do GitHub** — resposta imediata, mas exige abrir uma porta na VM e guardar uma chave de assinatura.
+- **Consulta periódica com o `gh`** — um pouco mais lenta, sem porta aberta: só conexões de saída.
+
 **Detecção**
 
 - **Script que testa a aplicação por HTTP** — simples, e vê de fora do cluster, como o usuário.
@@ -52,8 +57,20 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
 - Se o rollback não resolver, o agente para e pede ajuda.
 - Depois da volta, o agente abre a proposta de mudança que reverte o código, como exige o rollback em
   [`pipeline.md`](../pipeline.md). O merge é do responsável.
-- Acessos mínimos: ServiceAccount restrito ao namespace `encontros-tech`; identidade da VM só para ler e
-  ligar o banco e o cluster; token do GitHub só deste repositório.
+- **Gatilho por issue** (além da vigilância): uma consulta periódica com o `gh` procura issues novas. O agente
+  investiga e abre a proposta de mudança com a correção; o merge é do responsável. Só são tratadas issues
+  criadas pelo responsável do projeto: o repositório é público, e o texto de uma issue alheia pode conter
+  instruções plantadas.
+- **Duas identidades no Kubernetes**, ambas restritas ao namespace `encontros-tech`: uma **só de leitura**, usada
+  pela IA para investigar (pods, logs, eventos, Deployments), e outra **só para o rollback**, usada pelo script,
+  que altera apenas Deployments. Nenhuma lê Secrets nem abre `exec` em pods.
+- A IA consulta o Kubernetes por um **MCP de Kubernetes em modo somente leitura**, com a identidade de leitura.
+- O comportamento do agente é descrito em **skills do Hermes** (diagnosticar queda, abrir proposta de correção,
+  tratar issue), e não num texto único de instruções.
+- **Azure, em duas fases**, pela identidade gerenciada da VM, sem segredo guardado: primeiro só leitura (Reader no
+  cluster e no banco); depois uma função que apenas inicia o cluster e o banco, usada só com a aprovação do
+  responsável no Telegram.
+- Token do GitHub só deste repositório; chave do modelo com limite de gasto.
 - **Prometheus e Grafana** ficam para uma segunda etapa, para diagnóstico e histórico.
 
 ## Consequências
@@ -61,7 +78,8 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
 - **Positivas:** a aplicação volta sem depender de alguém estar disponível; fica registro do que aconteceu.
 - **Negativas:** o agente altera o cluster sem aprovação; a VM, o cluster e o banco consomem crédito
   ligados, e o modelo é pago à parte.
-- **Neutras / trade-offs aceitos:** até o merge, a `main` diverge do cluster, e um novo deploy pode
+- **Neutras / trade-offs aceitos:** a issue pode demorar alguns minutos para ser percebida, por causa da consulta
+  periódica. Até o merge, a `main` diverge do cluster, e um novo deploy pode
   repetir a falha. Se o nó ou o banco caírem, o agente só avisa e propõe.
 
 ## A confirmar na implementação
@@ -69,3 +87,5 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
 - O aviso sai antes do rollback, e o script não para num pedido de confirmação do Hermes.
 - O token do GitHub do agente não consegue fazer merge na `main`.
 - O que conta como deploy recente (proposta: 15 minutos).
+- Qual MCP de Kubernetes usar e se ele tem modo somente leitura; formato das skills do Hermes; intervalo da
+  consulta de issues (proposta: 5 minutos).
