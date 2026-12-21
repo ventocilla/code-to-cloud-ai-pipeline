@@ -1,0 +1,10 @@
+[Unit]
+Description=Verifica a aplicação a cada 30 s
+
+[Timer]
+OnBootSec=60s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
