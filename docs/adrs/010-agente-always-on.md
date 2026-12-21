@@ -71,6 +71,10 @@ no ar. O teste da demonstração troca também a estratégia do Deployment para 
   cluster e no banco); depois uma função que apenas inicia o cluster e o banco, usada só com a aprovação do
   responsável no Telegram.
 - Token do GitHub só deste repositório; chave do modelo com limite de gasto.
+- **Merge:** a proteção da `main` exige PR e os checks, mas não aprovações, então o token do agente, que abre PR,
+  também poderia fazer merge. No lab isso é controlado por regra (skill e instruções proibindo o merge) e por
+  token de validade curta; o risco é aceito e registrado. Para uso real: segunda conta para o agente e aprovação
+  obrigatória na `main`.
 - **Prometheus e Grafana** ficam para uma segunda etapa, para diagnóstico e histórico.
 
 ## Consequências
