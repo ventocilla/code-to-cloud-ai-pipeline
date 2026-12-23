@@ -24,13 +24,18 @@ CFG
 # repositório atualizado na main (clone do próprio agente)
 if [ ! -d "$REPO/.git" ]; then gh repo clone "$SLUG" "$REPO" -- -q || { avisar "Não consegui clonar o repositório para investigar."; exit 1; }; fi
 git -C "$REPO" fetch -q origin && git -C "$REPO" checkout -q main && git -C "$REPO" reset -q --hard origin/main
+# apaga branches locais antigas do agente, para não colidir com um novo nome
+git -C "$REPO" for-each-ref --format='%(refname:short)' 'refs/heads/agente/*' | while read -r b; do git -C "$REPO" branch -q -D "$b"; done
 git -C "$REPO" config user.name "agente-hermes"
 uid=$(gh api user -q .id 2>/dev/null); login=$(gh api user -q .login 2>/dev/null)
 [ -n "$uid" ] && git -C "$REPO" config user.email "${uid}+${login}@users.noreply.github.com"
 
+inicio_leg=$(python3 -c 'import json,sys,datetime as d;j=json.load(open(sys.argv[1]));print(d.datetime.fromtimestamp(j["inicio"],d.timezone.utc).strftime("%d/%m/%Y %H:%M:%S UTC"))' "$INC" 2>/dev/null || echo "desconhecido")
+
 cat > "$TMP/pedido.txt" <<EOF2
 Use a skill tratar-queda. Incidente gravado pelo vigia:
 $(cat "$INC")
+Horário do início (UTC): $inicio_leg
 
 O repositório está em $REPO, na main atualizada. O cluster é consultado com o kubectl já configurado (somente leitura).
 Termine com as linhas RESUMO: e, se abrir PR, PR:, como a skill pede.
