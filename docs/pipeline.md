@@ -157,4 +157,6 @@ Nenhuma.
 
 ## Fora do escopo por ora
 
-- **Agente always-on e observabilidade:** em espera, não entram nesta especificação. [usuário]
+- **Agente always-on:** fica fora da pipeline; decidido no [ADR 010](adrs/010-agente-always-on.md), ainda não
+  implementado. [usuário]
+- **Observabilidade (Prometheus e Grafana):** segunda etapa do agente. [usuário]

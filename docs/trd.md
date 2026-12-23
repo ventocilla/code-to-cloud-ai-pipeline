@@ -8,8 +8,9 @@
 > **Fases:** 1 — Azure, ambiente principal (ADR 008); 2 — AWS, redundância sob demanda; 3 — Vault no
 > lugar dos Secrets do Kubernetes. As seções descrevem a fase 1, salvo quando indicam outra.
 > **Fora do escopo:** execução do provisionamento (Azure por Azure CLI, AWS por Terraform),
-> coleta de métricas, domínio e HTTPS.
-> **Etapa futura, ainda não especificada:** pipeline com IA.
+> coleta de métricas (Prometheus em segunda etapa), domínio e HTTPS.
+> **Próxima etapa, decidida e não implementada:** agente always-on (ADR 010). IA dentro da pipeline segue
+> sem especificação.
 
 Estados: **Decidido** (pelo responsável do projeto), **Premissa** (proposta na consolidação, revisada
 sem objeção) e **Verificado** (consultado na fonte, com data).
@@ -29,7 +30,7 @@ sem objeção) e **Verificado** (consultado na fonte, com data).
 | Gerenciador de pacotes | `uv` (`pyproject.toml` e `uv.lock`) |
 | Registry de imagem | Docker Hub (Decidido), imagem pública (Premissa) |
 | Nome da imagem | `vento123/evento-encontros-tech` (Decidido), a mesma para a aplicação e o Job de migration |
-| Tag da imagem | Formato `MAJOR.MINOR.PATCH`, igual à versão do `pyproject.toml` (hoje `0.2.0`), nunca sobrescrita; `latest` não é usada nos manifestos (Decidido) |
+| Tag da imagem | Formato `MAJOR.MINOR.PATCH`, igual à versão do `pyproject.toml` (hoje `0.3.0`), nunca sobrescrita; `latest` não é usada nos manifestos (Decidido) |
 
 **Nova versão da imagem:** a primeira imagem publicada é a `0.1.0`. A partir da segunda, toda imagem criada
 para publicação incrementa antes a versão no `pyproject.toml` e no `uv.lock`, para nunca repetir uma tag
@@ -140,6 +141,14 @@ O crédito do Free Trial termina em **2026-12-27**; depois disso os recursos sã
   O servidor `B1ms` tem `max_connections` 50 (Verificado, 2026-12-17). Usar threads no gunicorn muda essa conta.
 - Conexões encerradas pelo banco são refeitas automaticamente; a tentativa de conexão expira em 3 s.
 
+### Agente always-on (decidido, não implementado)
+
+Hermes numa VM na Azure, fora do cluster: testa `/health/ready`, avisa pelo Telegram, faz rollback quando
+um deploy recente derruba a aplicação e abre a proposta de mudança que reverte o código. Também trata issues do
+repositório criadas pelo responsável, abrindo a proposta de correção, e acessa o cluster por identidades
+separadas de leitura e de rollback, sem acesso a Secrets. Desenho, limites e
+acessos em [ADR 010](adrs/010-agente-always-on.md).
+
 ### Fase 2 — Redundância na AWS
 
 Criada só quando necessário, para teste ou falha da Azure — [ADR 004](adrs/004-redundancia-na-aws-sob-demanda.md).
@@ -241,7 +250,7 @@ src/
 | Recuperação de dados | Backup automático do serviço, retido por 7 dias (padrão; Premissa). Fase 2: cópia diária também na AWS; perda de até um dia de dados |
 | Escalabilidade | 2 réplicas fixas, sem escala automática; limite de conexões do banco a considerar ao crescer |
 | Segurança | Banco inacessível aos usuários; TLS até o banco; credenciais da aplicação fora do repositório, em Secret do Kubernetes até a fase 3 (risco aceito no ADR 007); token de edição fora dos logs e da listagem da API. Usuário acessa em HTTP, risco aceito no ADR 001 |
-| Observabilidade | Logs no stdout. Coleta de métricas fora do escopo; `/metrics` não é exposto |
+| Observabilidade | Logs no stdout. `/metrics` não é exposto; Prometheus e Grafana ficam para a segunda etapa do agente ([ADR 010](adrs/010-agente-always-on.md)) |
 
 ---
 
@@ -308,3 +317,4 @@ Não há login. Quem possui o token de edição de um evento pode alterá-lo.
 | 007 | Secrets do Kubernetes nas fases 1 e 2, Vault na fase 3 | 2026-12-17 | aceito | [ADR 007](adrs/007-secrets-do-kubernetes-ate-a-fase-3.md) |
 | 008 | Azure como ambiente principal, criado pelo Azure CLI | 2026-12-17 | aceito | [ADR 008](adrs/008-azure-como-ambiente-principal.md) |
 | 009 | Postgres sem acesso público, na VNet do cluster | 2026-12-17 | aceito | [ADR 009](adrs/009-postgres-com-acesso-privado-na-vnet.md) |
+| 010 | Agente always-on para restabelecer a aplicação após um deploy com falha | 2026-12-20 | aceito | [ADR 010](adrs/010-agente-always-on.md) |
