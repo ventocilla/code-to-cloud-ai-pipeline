@@ -45,7 +45,8 @@ ip_da_app() {
 saude() {  # imprime o código HTTP de /health/ready
   local ip; ip="$(ip_da_app)"
   [ -n "$ip" ] || { echo 000; return; }
-  curl -s -m 5 -o /dev/null -w '%{http_code}' "http://$ip/health/ready" || echo 000
+  local c; c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://$ip/health/ready")
+  echo "${c:-000}"
 }
 
 # Decide se houve deploy recente com os pods novos falhando. Imprime: recente=0|1 motivo=...
