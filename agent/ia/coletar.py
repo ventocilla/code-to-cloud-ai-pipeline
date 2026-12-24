@@ -46,8 +46,10 @@ def na_janela(ts, corte):
 
 def idade_legivel(seg):
     m = max(int(seg // 60), 0)
-    if m < 60: return f"{m} min"
-    if m < 60 * 48: return f"{m // 60} h"
+    if m < 60:
+        return f"{m} min"
+    if m < 60 * 48:
+        return f"{m // 60} h"
     return f"{m // 1440} dias"
 
 
