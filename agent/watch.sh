@@ -53,20 +53,27 @@ saude() {  # imprime o código HTTP de /health/ready
 analisar() {
   kubectl --kubeconfig "$KC_ROLLBACK" -n "$NS" get rs -l "$LABEL" -o json --request-timeout=15s > "$ESTADO/rs.json" 2>/dev/null || { echo "recente=0 motivo=sem_acesso_ao_cluster"; return; }
   kubectl --kubeconfig "$KC_ROLLBACK" -n "$NS" get deploy "$DEPLOY" -o json --request-timeout=15s > "$ESTADO/deploy.json" 2>/dev/null || { echo "recente=0 motivo=sem_acesso_ao_cluster"; return; }
-  python3 - "$ESTADO/rs.json" "$ESTADO/deploy.json" "$JANELA_MIN" <<'PY'
+  kubectl --kubeconfig "$KC_ROLLBACK" -n "$NS" get pods -l "$LABEL" -o json --request-timeout=15s > "$ESTADO/pods.json" 2>/dev/null || echo '{"items":[]}' > "$ESTADO/pods.json"
+  python3 - "$ESTADO/rs.json" "$ESTADO/deploy.json" "$ESTADO/pods.json" "$JANELA_MIN" <<'PY'
 import json, sys, datetime as dt
-rs = json.load(open(sys.argv[1]))["items"]; dep = json.load(open(sys.argv[2])); janela = int(sys.argv[3])
+rs = json.load(open(sys.argv[1]))["items"]; dep = json.load(open(sys.argv[2]))
+pods = json.load(open(sys.argv[3]))["items"]; janela = int(sys.argv[4])
 rev = dep["metadata"]["annotations"].get("deployment.kubernetes.io/revision")
 atual = next((r for r in rs if r["metadata"]["annotations"].get("deployment.kubernetes.io/revision") == rev), None)
 if not atual: print("recente=0 motivo=sem_revisao_atual"); sys.exit()
-criado = dt.datetime.strptime(atual["metadata"]["creationTimestamp"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+def ts(s): return dt.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+# O Kubernetes reaproveita um ReplicaSet antigo quando o template volta a ser idêntico a um já usado.
+# Por isso a hora do deploy vem do pod mais antigo da revisão atual, não da criação do ReplicaSet.
+dos_pods = [ts(p["metadata"]["creationTimestamp"]) for p in pods
+            if any(o.get("name") == atual["metadata"]["name"] for o in p["metadata"].get("ownerReferences", []))]
+criado = min(dos_pods) if dos_pods else ts(atual["metadata"]["creationTimestamp"])
 idade = (dt.datetime.now(dt.timezone.utc) - criado).total_seconds() / 60
 quer = dep["spec"].get("replicas", 1); prontas = dep["status"].get("readyReplicas", 0)
 anteriores = [r for r in rs if r is not atual and int(r["metadata"]["annotations"].get("deployment.kubernetes.io/revision", 0)) < int(rev)]
-if idade > janela: print(f"recente=0 motivo=deploy_antigo idade_min={idade:.0f}")
+if idade > janela: print(f"recente=0 motivo=deploy_antigo idade_min={idade:.0f} base={'pods' if dos_pods else 'replicaset'}")
 elif prontas >= quer: print(f"recente=0 motivo=pods_novos_prontos idade_min={idade:.0f}")
 elif not anteriores: print(f"recente=0 motivo=sem_revisao_anterior idade_min={idade:.0f}")
-else: print(f"recente=1 motivo=deploy_recente_com_pods_falhando idade_min={idade:.0f} revisao={rev}")
+else: print(f"recente=1 motivo=deploy_recente_com_pods_falhando idade_min={idade:.0f} revisao={rev} base={'pods' if dos_pods else 'replicaset'}")
 PY
 }
 
@@ -76,7 +83,7 @@ codigo="$(saude)"
 if [ "$codigo" = "200" ]; then
   if [ -f "$ESTADO/incidente" ]; then
     desde=$(cat "$ESTADO/incidente"); dur=$(( agora - desde ))
-    [ -f "$ESTADO/rollback_feito" ] || avisar "A aplicação voltou a responder sozinha, após $(( dur / 60 )) min $(( dur % 60 )) s."
+    [ -f "$ESTADO/rollback_feito" ] || avisar "Vigia: a aplicação voltou a responder sozinha, após $(( dur / 60 )) min $(( dur % 60 )) s."
     rm -f "$ESTADO/incidente" "$ESTADO/rollback_feito" "$ESTADO/lembrete"
   fi
   echo 0 > "$ESTADO/falhas"; exit 0
@@ -89,20 +96,20 @@ log "falha $falhas (HTTP $codigo)"
 if [ -f "$ESTADO/incidente" ]; then   # incidente já aberto: só lembra de tempos em tempos
   [ $(( agora - $(ler lembrete) )) -ge "$LEMBRETE_S" ] && {
     desde=$(cat "$ESTADO/incidente"); echo "$agora" > "$ESTADO/lembrete"
-    avisar "A aplicação continua fora do ar há $(( (agora - desde) / 60 )) min (HTTP $codigo)."; }
+    avisar "Vigia: a aplicação continua fora do ar há $(( (agora - desde) / 60 )) min (HTTP $codigo)."$'\n'"Ação (você): necessita intervenção urgente."; }
   exit 0
 fi
 
 echo "$agora" > "$ESTADO/incidente"; echo "$agora" > "$ESTADO/lembrete"
-avisar "A aplicação não responde (HTTP $codigo, $falhas verificações seguidas). Vou verificar se foi um deploy recente."
+avisar "Vigia: a aplicação não responde (HTTP $codigo, $falhas verificações seguidas). Verificando se foi um deploy recente."
 
 resultado="$(analisar)"; log "análise: $resultado"
 case "$resultado" in
   recente=1*)
     if [ "$MODO_TESTE" = "1" ]; then
-      avisar "MODO TESTE: faria o rollback do deploy ($resultado). Nada foi alterado."; exit 0
+      avisar "Vigia: MODO TESTE: faria o rollback do deploy ($resultado). Nada foi alterado."; exit 0
     fi
-    avisar "Deploy recente com pods falhando. Fazendo rollback para a revisão anterior."
+    avisar "Vigia: deploy recente com pods falhando. Fazendo rollback para a revisão anterior."
     : > "$ESTADO/rollback_feito"
     kubectl --kubeconfig "$KC_ROLLBACK" -n "$NS" rollout undo "deployment/$DEPLOY" --request-timeout=20s \
       && kubectl --kubeconfig "$KC_ROLLBACK" -n "$NS" rollout status "deployment/$DEPLOY" --timeout=120s
@@ -111,14 +118,14 @@ case "$resultado" in
     done
     fim=$(date +%s)
     if [ "${ok:-0}" = "1" ]; then
-      avisar "Restabelecida por rollback em $(( (fim - agora) / 60 )) min $(( (fim - agora) % 60 )) s desde o alerta. A main ainda tem a mudança com problema: vou preparar a PR que a reverte."
+      avisar "Vigia: restabelecida por rollback em $(( (fim - agora) / 60 )) min $(( (fim - agora) % 60 )) s desde o alerta. A main ainda tem a mudança com problema; o agente vai preparar a PR que a reverte."
     else
-      avisar "O rollback foi feito, mas a aplicação ainda não responde. Parei aqui, preciso de você."
+      avisar "Vigia: o rollback foi feito, mas a aplicação ainda não responde. Parei aqui."$'\n'"Ação (você): necessita intervenção urgente."
     fi
     printf '{"inicio":%s,"acao":"rollback","analise":"%s","restabelecida":%s}\n' "$agora" "$resultado" "$([ "${ok:-0}" = 1 ] && echo true || echo false)" > "$ESTADO/incidente.json"
     ;;
   *)
-    avisar "Não parece ser um deploy recente ($resultado). Não alterei nada. Aguardo o diagnóstico."
+    avisar "Vigia: não achei deploy recente com pods novos falhando. Não fiz rollback e não alterei nada."
     printf '{"inicio":%s,"acao":"nenhuma","analise":"%s"}\n' "$agora" "$resultado" > "$ESTADO/incidente.json"
     ;;
 esac

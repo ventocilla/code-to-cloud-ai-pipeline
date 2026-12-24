@@ -85,16 +85,16 @@ rodar() {  # nome, MOCK, IA_MODO, acao, extras...
       OPENAI_BASE_URL="http://127.0.0.1:$PORT" "$@" bash "$AQUI/ia.sh" > "$T/saida.log" 2>&1
 }
 branches() { git -C "$T/origin.git" for-each-ref --format='%(refname)' 'refs/heads/agente/*' | wc -l; }
-URG="Ação: necessita merge urgente"
+URG_PR="necessita merge urgente"; URG_TG="Ação (você): necessita merge urgente"
 
 rodar "1. Hermes devolve JSON (com ruído e bloco de código) -> PR" ok hermes rollback
 checar "abriu uma branch agente/ no remoto" '[ "$(branches)" = 1 ]'
-checar "a PR traz a linha de merge urgente" 'grep -q "$URG" "$T/fix/pr_body.md"'
+checar "a PR traz a linha de merge urgente" 'grep -q "$URG_PR" "$T/fix/pr_body.md"'
 checar "a PR traz o diff real da mudança" 'grep -q "^+.*Recreate" "$T/fix/pr_body.md"'
 checar "o candidato é o #13, não o revert do próprio agente (#15)" 'grep -q "PR #13" "$T/fix/pr_body.md" && ! grep -q "PR #15" "$T/fix/pr_body.md"'
 checar "a PR usa a causa do modelo" 'grep -q "perdeu o hífen" "$T/fix/pr_body.md"'
 checar "a PR não tem \\n literal" '! grep -q "\\\\n" "$T/fix/pr_body.md"'
-checar "o Telegram recebe o link e a urgência" 'grep -q "pull/99" "$T/fix/telegram.txt" && grep -q "$URG" "$T/fix/telegram.txt"'
+checar "o Telegram recebe o link e a urgência" 'grep -q "pull/99" "$T/fix/telegram.txt" && grep -q "$URG_TG" "$T/fix/telegram.txt"'
 checar "o revert desfez a mudança no remoto" 'git -C "$T/origin.git" show "$(git -C "$T/origin.git" for-each-ref --format="%(refname)" "refs/heads/agente/*")":k8s/30-deployment.yaml | grep -q RollingUpdate'
 
 rodar "2. Hermes falha -> cai para a API direta -> PR" falha hermes rollback
@@ -108,11 +108,11 @@ checar "o resumo no Telegram não tem quebra de linha e tem limite" '[ "$(grep -
 
 rodar "5. Sem rollback (acao=nenhuma) -> sem PR" ok hermes nenhuma
 checar "não abriu branch" '[ "$(branches)" = 0 ]'
-checar "avisa que não abriu PR" 'grep -q "Não abri PR" "$T/fix/telegram.txt"'
+checar "avisa que não abriu PR, com o autor claro" 'grep -q "^Agente: não abri PR" "$T/fix/telegram.txt" && grep -q "^Ação (você):" "$T/fix/telegram.txt"'
 
 rodar "6. Sem merge recente em k8s/ -> sem PR" ok hermes rollback JANELA_H=0
 checar "não abriu branch" '[ "$(branches)" = 0 ]'
-checar "explica o motivo" 'grep -q "não achei um merge recente" "$T/fix/telegram.txt"'
+checar "explica o motivo" 'grep -q "não achei merge recente" "$T/fix/telegram.txt"'
 
 rodar "7. Ensaio (IA_DRY_RUN=1) -> nada é enviado" ok hermes rollback IA_DRY_RUN=1
 checar "não abriu branch" '[ "$(branches)" = 0 ]'
@@ -125,5 +125,16 @@ echo "{\"inicio\":$(( $(date +%s) - 120 )),\"acao\":\"rollback\"}" > "$T/inc8.js
 env PATH="$T/bin:$PATH" KUBECTL="$T/bin/kubectl" python3 "$AQUI/ia/coletar.py" "$T/inc8.json" "$T/repo" "$T/fatos8.json" > /dev/null 2>&1
 checar "mantém o aviso recente" 'python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"cluster\"][\"eventos_de_aviso\"]; sys.exit(0 if any(x[\"motivo\"]==\"Failed\" for x in e) else 1)" "$T/fatos8.json"'
 checar "descarta o aviso de antes do incidente" 'python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"cluster\"][\"eventos_de_aviso\"]; sys.exit(1 if any(x[\"motivo\"]==\"Antigo\" for x in e) else 0)" "$T/fatos8.json"'
+
+rodar "9. Sem rollback, com merge suspeito e aplicação fora do ar -> aviso claro, sem PR" ok hermes nenhuma "APP_URL=http://127.0.0.1:$PORT/health/ready"
+checar "não abriu branch" '[ "$(branches)" = 0 ]'
+checar "cita o merge suspeito" 'grep -q "é o #13, de .* atrás, e pode ser a causa" "$T/fix/telegram.txt"'
+checar "diz que a aplicação continua fora do ar" 'grep -q "^A aplicação continua fora do ar" "$T/fix/telegram.txt"'
+checar "diz quem age e o que fazer" 'grep -q "^Ação (você): necessita intervenção urgente. Confira o merge #13" "$T/fix/telegram.txt"'
+checar "não sobrou 'decisão sua'" '! grep -qi "decisão sua" "$T/fix/telegram.txt"'
+
+rodar "10. Sem rollback e sem merge suspeito -> aviso claro, sem PR" ok hermes nenhuma JANELA_H=0 "APP_URL=http://127.0.0.1:$PORT/health/ready"
+checar "diz que a causa não parece ser deploy" 'grep -q "A causa não parece ser um deploy recente" "$T/fix/telegram.txt"'
+checar "diz quem age" 'grep -q "^Ação (você): necessita intervenção urgente" "$T/fix/telegram.txt"'
 
 echo; echo "resultado: $ok ok, $falhou com falha"; [ "$falhou" = 0 ]

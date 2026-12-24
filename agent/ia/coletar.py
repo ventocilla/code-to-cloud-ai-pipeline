@@ -44,6 +44,29 @@ def na_janela(ts, corte):
         return True  # sem data legível: mantém, melhor sobrar um aviso do que perder um
 
 
+def idade_legivel(seg):
+    m = max(int(seg // 60), 0)
+    if m < 60: return f"{m} min"
+    if m < 60 * 48: return f"{m // 60} h"
+    return f"{m // 1440} dias"
+
+
+def app_responde():
+    """True/False se /health/ready responde 200; None se não der para saber."""
+    url = os.environ.get("APP_URL")
+    if not url:
+        ip = sh([KUBECTL, "-n", NS, "get", "svc", DEPLOY, "-o", "jsonpath={.status.loadBalancer.ingress[0].ip}", "--request-timeout=10s"]).strip()
+        if not ip:
+            return None
+        url = f"http://{ip}/health/ready"
+    try:
+        import urllib.request
+        with urllib.request.urlopen(url, timeout=5) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 def cortar(texto, n):
     texto = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", texto or "")
     return texto if len(texto) <= n else texto[: n - 3] + "..."
@@ -104,6 +127,7 @@ def main():
             candidato = {
                 "sha": sha, "curto": sha[:8], "assunto": cortar(assunto, 200),
                 "data": dt.datetime.fromtimestamp(int(ct), dt.timezone.utc).strftime("%d/%m/%Y %H:%M:%S UTC"),
+                "idade": idade_legivel(agora - int(ct)),
                 "pr": int(m.group(1)) if m else None,
                 "diff": cortar(sh(["git", "diff", f"{sha}^1", sha, "--", "k8s/"], cwd=repo), 5000),
             }
@@ -123,7 +147,7 @@ def main():
     fatos = {
         "incidente": inc,
         "inicio_legivel": inicio.strftime("%d/%m/%Y %H:%M:%S UTC"),
-        "cluster": {"deployment": deployment, "replicasets": replicasets, "pods": pods, "eventos_de_aviso": eventos},
+        "cluster": {"deployment": deployment, "replicasets": replicasets, "pods": pods, "eventos_de_aviso": eventos, "app_responde": app_responde()},
         "repositorio": {"candidato": candidato},
         "gates": gates,
     }

@@ -32,17 +32,17 @@ for k in sys.argv[2].split("."): d=d.get(k) if isinstance(d,dict) else None
 print("" if d is None else d)' "$1" "$2"; }
 
 # repositório atualizado na main (clone do próprio agente), sem branches antigas do agente
-if [ ! -d "$REPO/.git" ]; then gh repo clone "$SLUG" "$REPO" -- -q || { avisar "Não consegui clonar o repositório para investigar."; exit 1; }; fi
+if [ ! -d "$REPO/.git" ]; then gh repo clone "$SLUG" "$REPO" -- -q || { avisar "Agente: não consegui clonar o repositório para investigar."; exit 1; }; fi
 git -C "$REPO" fetch -q origin && git -C "$REPO" checkout -q main && git -C "$REPO" reset -q --hard origin/main
 git -C "$REPO" for-each-ref --format='%(refname:short)' 'refs/heads/agente/*' | while read -r b; do git -C "$REPO" branch -q -D "$b"; done
 git -C "$REPO" config user.name "agente-hermes"
 uid=$(gh api user -q .id 2>/dev/null); login=$(gh api user -q .login 2>/dev/null)
 [ -n "$uid" ] && git -C "$REPO" config user.email "${uid}+${login}@users.noreply.github.com"
 
-avisar "Estou investigando a causa. Aviso quando terminar."
+avisar "Agente: estou investigando a causa. Aviso quando terminar."
 
 # 1) fatos, sem modelo
-python3 "$IA/coletar.py" "$INC" "$REPO" "$TMP/fatos.json" || { avisar "Não consegui coletar os fatos do incidente."; exit 1; }
+python3 "$IA/coletar.py" "$INC" "$REPO" "$TMP/fatos.json" || { avisar "Agente: não consegui coletar os fatos do incidente."; exit 1; }
 
 # 2) o modelo só raciocina
 python3 - "$IA/pedido.tpl.md" "$TMP/fatos.json" "$TMP/pedido.txt" <<'PY'
@@ -69,19 +69,18 @@ resumo=$(campo "$TMP/modelo.json" resumo)
 
 # 3) a decisão e a ação são regras do script
 acao=$(campo "$INC" acao); cand=$(campo "$TMP/fatos.json" repositorio.candidato.sha)
-URGENTE="Ação: necessita merge urgente. Até o merge, a main continua com a mudança errada e um novo deploy repete a queda."
+URGENTE="Ação (você): necessita merge urgente dessa PR. Até o merge, a main continua com a mudança errada e um novo deploy repete a queda."
 if [ "$acao" = "rollback" ] && [ -n "$cand" ]; then
   url=$(bash "$IA/abrir-pr.sh" "$REPO" "$TMP/fatos.json" "$TMP/modelo.json" "$TMP/pr" | grep '^PR_URL=' | tail -1 | cut -d= -f2-)
   if [ -n "$url" ]; then
-    avisar "Diagnóstico: $resumo"$'\n'"PR de correção aberta pelo agente: $url"$'\n'"$URGENTE"
+    avisar "Agente: diagnóstico: $resumo"$'\n'"Agente: abri a PR de correção: $url"$'\n'"$URGENTE"
   elif [ "$DRY" = "1" ]; then
-    avisar "Diagnóstico: $resumo"$'\n'"PR de correção: (ensaio, não aberta). Corpo em $TMP/pr/corpo-pr.md"$'\n'"$URGENTE"
+    avisar "Agente: diagnóstico: $resumo"$'\n'"Agente: PR de correção: (ensaio, não aberta). Corpo em $TMP/pr/corpo-pr.md"$'\n'"$URGENTE"
     [ -r "$TMP/pr/corpo-pr.md" ] && { echo "----- corpo da PR (ensaio) -----"; cat "$TMP/pr/corpo-pr.md"; }
   else
-    avisar "Diagnóstico: $resumo"$'\n'"Não consegui abrir a PR de correção (veja: journalctl -u agente-ia.service)."$'\n'"Ação: preciso de você, a main segue com a mudança errada."
+    avisar "Agente: diagnóstico: $resumo"$'\n'"Agente: não consegui abrir a PR de correção (veja: journalctl -u agente-ia.service)."$'\n'"Ação (você): necessita intervenção urgente. A main segue com a mudança errada."
   fi
 else
-  motivo="não houve rollback"; [ "$acao" = "rollback" ] && motivo="não achei um merge recente em k8s/ para reverter"
-  avisar "Diagnóstico: $resumo"$'\n'"Não abri PR: $motivo."$'\n'"Ação: decisão sua."
+  avisar "$(python3 "$IA/mensagem.py" "$TMP/fatos.json" "$INC" "$TMP/modelo.json")"
 fi
 exit 0
