@@ -1,0 +1,116 @@
+# Contas de serviço do agente always-on (ADR 010). Ficam fora de k8s/ de propósito:
+# a Entrega aplica k8s/, e estas permissões não devem ser reaplicadas por ela.
+# Nenhuma das duas lê Secrets nem usa exec em pods.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agente-leitura
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: agente
+    app.kubernetes.io/component: leitura
+    app.kubernetes.io/part-of: encontros-tech
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agente-leitura
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: agente
+    app.kubernetes.io/part-of: encontros-tech
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events", "services", "endpoints", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agente-leitura
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: agente
+    app.kubernetes.io/part-of: encontros-tech
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agente-leitura
+subjects:
+  - kind: ServiceAccount
+    name: agente-leitura
+    namespace: encontros-tech
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agente-rollback
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: agente
+    app.kubernetes.io/component: rollback
+    app.kubernetes.io/part-of: encontros-tech
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agente-rollback
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: agente
+    app.kubernetes.io/part-of: encontros-tech
+rules:
+  # `kubectl rollout undo` lê o histórico (replicasets) e altera só o Deployment
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]
+  # acompanhar se os pods novos ficaram prontos
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agente-rollback
+  namespace: encontros-tech
+  labels:
+    app.kubernetes.io/name: agente
+    app.kubernetes.io/part-of: encontros-tech
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agente-rollback
+subjects:
+  - kind: ServiceAccount
+    name: agente-rollback
+    namespace: encontros-tech
+---
+# Tokens permanentes (o AKS limita o token temporário a 24 h), como no ServiceAccount da pipeline.
+# O valor é lido uma vez e vai para o kubeconfig de cada conta; não é impresso nem commitado.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agente-leitura-token
+  namespace: encontros-tech
+  annotations:
+    kubernetes.io/service-account.name: agente-leitura
+type: kubernetes.io/service-account-token
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agente-rollback-token
+  namespace: encontros-tech
+  annotations:
+    kubernetes.io/service-account.name: agente-rollback
+type: kubernetes.io/service-account-token

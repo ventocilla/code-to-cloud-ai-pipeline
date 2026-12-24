@@ -1,0 +1,14 @@
+[Unit]
+Description=Vigilância da aplicação (ADR 010)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/agente/watch.sh
+StateDirectory=agente
+TimeoutStartSec=300
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/agente

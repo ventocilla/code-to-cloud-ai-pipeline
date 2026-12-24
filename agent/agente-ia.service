@@ -1,0 +1,13 @@
+[Unit]
+Description=Agente de IA: investiga a queda e abre a PR de correção (ADR 010)
+
+[Service]
+Type=oneshot
+User=azureuser
+Group=azureuser
+Environment=HOME=/home/azureuser
+Environment=PATH=/home/azureuser/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/agente-ia/ia.sh
+TimeoutStartSec=600
+NoNewPrivileges=true
+PrivateTmp=true

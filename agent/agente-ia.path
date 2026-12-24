@@ -1,0 +1,9 @@
+[Unit]
+Description=Inicia o agente de IA quando o vigia grava um incidente
+
+[Path]
+PathChanged=/var/lib/agente/incidente.json
+Unit=agente-ia.service
+
+[Install]
+WantedBy=multi-user.target
