@@ -46,6 +46,7 @@ titulo="$assunto"
 if [ -n "$pr_orig" ]; then
   t=$(gh pr view "$pr_orig" --repo "$SLUG" --json title -q .title 2>/dev/null); [ -n "$t" ] && titulo="$t"
 fi
+titulo=$(printf '%s' "$titulo" | sed -E 's/^(\[agente\] Reverte: )+//')
 titulo="[agente] Reverte: $titulo"
 branch="agente/reverte-${curto}-$(date -u +%H%M)"
 

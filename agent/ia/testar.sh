@@ -18,7 +18,10 @@ git clone -q "$T/origin.git" "$T/semente" 2>/dev/null
   && printf 'grep -rhoE "image: ${IMAGEM}:[^[:space:]]+" k8s\n' > .github/scripts/gates-versao.sh \
   && $G add -A && $G commit -qm base && git push -q origin main \
   && git checkout -q -b teste/x && printf 'spec:\n  strategy:\n    type: Recreate\n  image: vento123/evento-encontrostech:0.3.0\n' > k8s/30-deployment.yaml \
-  && $G commit -qam "muda" && git checkout -q main && $G merge -q --no-ff teste/x -m "Merge pull request #13 from fulano/teste/x" && git push -q origin main ) 
+  && $G commit -qam "muda" && git checkout -q main && $G merge -q --no-ff teste/x -m "Merge pull request #13 from fulano/teste/x" \
+  && git checkout -q -b agente/reverte-abc12345-1111 && printf 'a: b\n' > k8s/99-outro.yaml && $G add -A && $G commit -qm "reverte" \
+  && git checkout -q main && $G merge -q --no-ff agente/reverte-abc12345-1111 -m "Merge pull request #15 from fulano/agente/reverte-abc12345-1111" \
+  && git push -q origin main ) 
 git clone -q "$T/origin.git" "$T/repo" 2>/dev/null
 git -C "$T/origin.git" symbolic-ref HEAD refs/heads/main
 
@@ -29,7 +32,7 @@ case "$*" in
  *"get deploy"*) echo '{"spec":{"replicas":2,"strategy":{"type":"Recreate"},"template":{"spec":{"containers":[{"image":"vento123/evento-encontros-tech:0.3.0"}]}}},"status":{"readyReplicas":2}}';;
  *"get rs"*) echo '{"items":[{"metadata":{"name":"a","annotations":{"deployment.kubernetes.io/revision":"4"},"creationTimestamp":"2026-12-23T10:00:00Z"},"spec":{"replicas":2,"template":{"spec":{"containers":[{"image":"x:1"}]}}},"status":{"readyReplicas":2}}]}';;
  *"get pods"*) echo '{"items":[{"metadata":{"name":"p1"},"status":{"phase":"Running","containerStatuses":[{"state":{"running":{}}}]}}]}';;
- *"get events"*) echo '{"items":[{"type":"Warning","reason":"Failed","message":"ErrImagePull","lastTimestamp":"2026-12-23T14:46:00Z"}]}';;
+ *"get events"*) echo '{"items":[{"type":"Warning","reason":"Antigo","message":"de antes do incidente","lastTimestamp":"2026-12-23T14:46:00Z"},{"type":"Warning","reason":"Failed","message":"ErrImagePull","lastTimestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}]}';;
 esac
 K
 cat > "$T/bin/gh" <<'K'
@@ -88,6 +91,7 @@ rodar "1. Hermes devolve JSON (com ruído e bloco de código) -> PR" ok hermes r
 checar "abriu uma branch agente/ no remoto" '[ "$(branches)" = 1 ]'
 checar "a PR traz a linha de merge urgente" 'grep -q "$URG" "$T/fix/pr_body.md"'
 checar "a PR traz o diff real da mudança" 'grep -q "^+.*Recreate" "$T/fix/pr_body.md"'
+checar "o candidato é o #13, não o revert do próprio agente (#15)" 'grep -q "PR #13" "$T/fix/pr_body.md" && ! grep -q "PR #15" "$T/fix/pr_body.md"'
 checar "a PR usa a causa do modelo" 'grep -q "perdeu o hífen" "$T/fix/pr_body.md"'
 checar "a PR não tem \\n literal" '! grep -q "\\\\n" "$T/fix/pr_body.md"'
 checar "o Telegram recebe o link e a urgência" 'grep -q "pull/99" "$T/fix/telegram.txt" && grep -q "$URG" "$T/fix/telegram.txt"'
@@ -114,5 +118,12 @@ rodar "7. Ensaio (IA_DRY_RUN=1) -> nada é enviado" ok hermes rollback IA_DRY_RU
 checar "não abriu branch" '[ "$(branches)" = 0 ]'
 checar "mensagens com o prefixo [ENSAIO]" 'grep -q "^\[ENSAIO\]" "$T/fix/telegram.txt"'
 checar "mostra o corpo da PR" 'grep -q "corpo da PR (ensaio)" "$T/saida.log"'
+checar "o título não repete o prefixo do agente" '! grep -q "Reverte: \[agente\] Reverte" "$T/saida.log"'
+
+echo "== 8. Fatos: só eventos da janela do incidente"
+echo "{\"inicio\":$(( $(date +%s) - 120 )),\"acao\":\"rollback\"}" > "$T/inc8.json"
+env PATH="$T/bin:$PATH" KUBECTL="$T/bin/kubectl" python3 "$AQUI/ia/coletar.py" "$T/inc8.json" "$T/repo" "$T/fatos8.json" > /dev/null 2>&1
+checar "mantém o aviso recente" 'python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"cluster\"][\"eventos_de_aviso\"]; sys.exit(0 if any(x[\"motivo\"]==\"Failed\" for x in e) else 1)" "$T/fatos8.json"'
+checar "descarta o aviso de antes do incidente" 'python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"cluster\"][\"eventos_de_aviso\"]; sys.exit(1 if any(x[\"motivo\"]==\"Antigo\" for x in e) else 0)" "$T/fatos8.json"'
 
 echo; echo "resultado: $ok ok, $falhou com falha"; [ "$falhou" = 0 ]

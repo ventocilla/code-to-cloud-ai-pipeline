@@ -14,6 +14,9 @@ import sys
 NS = os.environ.get("NS", "encontros-tech")
 DEPLOY = os.environ.get("DEPLOY", "encontros-tech")
 JANELA_H = int(os.environ.get("JANELA_H", "48"))
+JANELA_EVENTOS_S = int(os.environ.get("JANELA_EVENTOS_S", "900"))  # eventos desde 15 min antes do incidente
+# merges feitos pelo próprio agente (reverts) nunca são candidatos a serem revertidos de novo
+REVERT_DO_AGENTE = re.compile(r"agente/reverte|\[agente\] Reverte|^Revert ", re.I)
 KUBECTL = os.environ.get("KUBECTL", "kubectl")
 
 
@@ -32,6 +35,13 @@ def kjson(*args):
         return json.loads(out)
     except Exception:
         return {}
+
+
+def na_janela(ts, corte):
+    try:
+        return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() >= corte
+    except Exception:
+        return True  # sem data legível: mantém, melhor sobrar um aviso do que perder um
 
 
 def cortar(texto, n):
@@ -75,9 +85,11 @@ def main():
     eventos = []
     itens = kjson("get", "events").get("items", [])
     itens.sort(key=lambda e: e.get("lastTimestamp") or e.get("eventTime") or "")
-    for e in itens[-15:]:
-        if e.get("type") == "Warning":
+    corte = inicio.timestamp() - JANELA_EVENTOS_S  # só avisos desta janela, não os de antes do incidente
+    for e in itens[-50:]:
+        if e.get("type") == "Warning" and na_janela(e.get("lastTimestamp") or e.get("eventTime"), corte):
             eventos.append({"motivo": e.get("reason"), "mensagem": cortar(e.get("message"), 200)})
+    eventos = eventos[-15:]
 
     # repositório: merge mais recente que mexeu em k8s/ dentro da janela
     candidato = None
@@ -85,6 +97,8 @@ def main():
     agora = dt.datetime.now(dt.timezone.utc).timestamp()
     for linha in log.splitlines():
         sha, ct, assunto = (linha.split("\t") + ["", ""])[:3]
+        if REVERT_DO_AGENTE.search(assunto):
+            continue
         if sha and ct.isdigit() and agora - int(ct) <= JANELA_H * 3600:
             m = re.search(r"#(\d+)", assunto)
             candidato = {
