@@ -13,9 +13,10 @@ Do código à nuvem: uma aplicação web em Flask levada a container, a Kubernet
 | Ambiente local com Docker Compose | Shipped | `compose.yaml`; `docker compose up --build` responde 200 em `/health/ready` |
 | Manifests Kubernetes (Deployment, Service, Job de migration) | Shipped | `k8s/`; validados com kubeconform |
 | Deploy no AKS (Azure) com PostgreSQL privado | Shipped | `docs/adrs/008-*`, `docs/adrs/009-*`, `k8s/README.md`. O ambiente é ligado sob demanda |
-| Documentação de arquitetura (TRD e ADRs) | Shipped | `docs/trd.md`, `docs/adrs/` (9 ADRs) |
+| Documentação de arquitetura (TRD e ADRs) | Shipped | `docs/trd.md`, `docs/adrs/` (10 ADRs) |
 | Especificação da pipeline de CI/CD | Shipped | `docs/pipeline.md` |
-| Pipeline no GitHub Actions (CI e Entrega) | Shipped | `.github/workflows/`. Exercitados na `main`: publicação da `0.2.0`, deploy com migration, rollback para a `0.1.0` e bloqueio pelos gates de versão. A publicação passou depois do CD para o CI e ainda não foi exercitada ali |
+| Pipeline no GitHub Actions (CI e Entrega) | Shipped | `.github/workflows/`. Exercitados na `main`: publicação da `0.2.0` e, já pelo CI, da `0.3.0`; deploy com migration, rollback para a `0.1.0` e bloqueio pelos gates de versão |
+| Agente always-on (restabelecimento após deploy com falha) | Planned | `docs/adrs/010-*`. Decidido, ainda não implementado |
 | IA dentro da pipeline | Planned | Não existe. As skills foram usadas para gerar a spec e o YAML, e não rodam no CI |
 | Redundância na AWS sob demanda (fase 2) | Planned | `docs/adrs/004-*` |
 | Vault no lugar dos Secrets do Kubernetes (fase 3) | Planned | `docs/adrs/006-*`, `docs/adrs/007-*` |
@@ -42,7 +43,7 @@ uv sync --frozen
 uv run pytest                      # testes
 ```
 
-Construir a imagem: `docker build --build-arg VERSION=0.2.0 -t encontros-tech:dev .`
+Construir a imagem: `docker build --build-arg VERSION=0.3.0 -t encontros-tech:dev .`
 
 ## Créditos
 
