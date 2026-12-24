@@ -24,7 +24,7 @@ A aplicação inicial (Encontros Tech) e as skills de agentes foram criadas por 
 ```bash
 uv sync --frozen && uv run pytest        # 21 testes
 docker compose up --build                # app em http://127.0.0.1:8000
-docker build --build-arg VERSION=0.2.0 -t encontros-tech:dev .
+docker build --build-arg VERSION=0.3.0 -t encontros-tech:dev .
 ```
 
 `DATABASE_URL` e `SECRET_KEY` são obrigatórias, sem valor padrão (use `.env.exemple` como modelo).
