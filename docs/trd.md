@@ -9,8 +9,8 @@
 > lugar dos Secrets do Kubernetes. As seções descrevem a fase 1, salvo quando indicam outra.
 > **Fora do escopo:** execução do provisionamento (Azure por Azure CLI, AWS por Terraform),
 > coleta de métricas (Prometheus em segunda etapa), domínio e HTTPS.
-> **Próxima etapa, decidida e não implementada:** agente always-on (ADR 010). IA dentro da pipeline segue
-> sem especificação.
+> **Implementado fora da pipeline:** agente always-on (ADR 010), sem o gatilho por issue. **Próxima etapa:** a IA
+> começar já na queda, em paralelo ao rollback. IA dentro da pipeline segue sem especificação.
 
 Estados: **Decidido** (pelo responsável do projeto), **Premissa** (proposta na consolidação, revisada
 sem objeção) e **Verificado** (consultado na fonte, com data).
@@ -141,13 +141,14 @@ O crédito do Free Trial termina em **2026-12-27**; depois disso os recursos sã
   O servidor `B1ms` tem `max_connections` 50 (Verificado, 2026-12-17). Usar threads no gunicorn muda essa conta.
 - Conexões encerradas pelo banco são refeitas automaticamente; a tentativa de conexão expira em 3 s.
 
-### Agente always-on (decidido, não implementado)
+### Agente always-on (implementado)
 
-Hermes numa VM na Azure, fora do cluster: testa `/health/ready`, avisa pelo Telegram, faz rollback quando
-um deploy recente derruba a aplicação e abre a proposta de mudança que reverte o código. Também trata issues do
-repositório criadas pelo responsável, abrindo a proposta de correção, e acessa o cluster por identidades
-separadas de leitura e de rollback, sem acesso a Secrets. Desenho, limites e
-acessos em [ADR 010](adrs/010-agente-always-on.md).
+Numa VM Linux na Azure, fora do cluster, um vigia em bash (`watch.sh`, disparado por um timer do `systemd` a cada
+30 s) testa `/health/ready`, avisa pelo Telegram e faz rollback quando um deploy recente derruba a aplicação. Em
+seguida um agente (`ia.sh`) coleta os fatos, chama o modelo uma vez para escrever o diagnóstico e abre a proposta de
+mudança que reverte o código; o merge é do responsável. O acesso ao cluster usa identidades separadas de leitura e
+de rollback, sem acesso a Secrets. O gatilho por issue ainda não foi implementado. Código em `agent/`; desenho,
+limites e acessos em [ADR 010](adrs/010-agente-always-on.md).
 
 ### Fase 2 — Redundância na AWS
 

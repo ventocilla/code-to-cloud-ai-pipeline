@@ -16,7 +16,7 @@ Do código à nuvem: uma aplicação web em Flask levada a container, a Kubernet
 | Documentação de arquitetura (TRD e ADRs) | Shipped | `docs/trd.md`, `docs/adrs/` (10 ADRs) |
 | Especificação da pipeline de CI/CD | Shipped | `docs/pipeline.md` |
 | Pipeline no GitHub Actions (CI e Entrega) | Shipped | `.github/workflows/`. Exercitados na `main`: publicação da `0.2.0` e, já pelo CI, da `0.3.0`; deploy com migration, rollback para a `0.1.0` e bloqueio pelos gates de versão |
-| Agente always-on (restabelecimento após deploy com falha) | Planned | `docs/adrs/010-*`. Decidido, ainda não implementado |
+| Agente always-on (restabelecimento após deploy com falha) | Shipped | `docs/adrs/010-*`, `agent/`. Rodada real em 24/12/2026: queda às 12:16:40, aplicação de volta às 12:17:56, PR de correção às 12:18:24. Falta o gatilho por issue |
 | IA dentro da pipeline | Planned | Não existe. As skills foram usadas para gerar a spec e o YAML, e não rodam no CI |
 | Redundância na AWS sob demanda (fase 2) | Planned | `docs/adrs/004-*` |
 | Vault no lugar dos Secrets do Kubernetes (fase 3) | Planned | `docs/adrs/006-*`, `docs/adrs/007-*` |

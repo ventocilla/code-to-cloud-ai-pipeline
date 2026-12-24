@@ -157,6 +157,6 @@ Nenhuma.
 
 ## Fora do escopo por ora
 
-- **Agente always-on:** fica fora da pipeline; decidido no [ADR 010](adrs/010-agente-always-on.md), ainda não
-  implementado. [usuário]
+- **Agente always-on:** fica fora da pipeline; implementado conforme o [ADR 010](adrs/010-agente-always-on.md)
+  (vigia, rollback e proposta de correção). O gatilho por issue ainda não. [usuário]
 - **Observabilidade (Prometheus e Grafana):** segunda etapa do agente. [usuário]
