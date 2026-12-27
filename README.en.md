@@ -14,6 +14,8 @@ From code to the cloud: a Flask web application taken to a container, to Kuberne
 
 **The AI analyzes, explains and prepares the fix. The automation deploys the previous version, and the system is back in about 1 minute.**
 
+▶️ **Watch it in 3 minutes (no narration):** [![The on-call agent in action](https://img.youtube.com/vi/joNCuC7xMaY/maxresdefault.jpg)](https://youtu.be/joNCuC7xMaY)
+
 To test it, a deliberately broken change (a non-existent image name and the `Recreate` strategy) was merged and took the application down. What happened next, in a real run on Dec 24, 2026:
 
 | | |

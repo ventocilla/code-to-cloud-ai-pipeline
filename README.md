@@ -12,6 +12,8 @@ Do código à nuvem: uma aplicação web em Flask levada a container, a Kubernet
 
 **A IA analisa, explica e prepara a correção. A automação faz o deploy da versão anterior, e o sistema volta em cerca de 1 minuto.**
 
+▶️ **Veja em 3 minutos (sem narração):** [![O agente de plantão em ação](https://img.youtube.com/vi/whauVpvhEb4/maxresdefault.jpg)](https://youtu.be/whauVpvhEb4)
+
 Para testar, uma mudança errada de propósito (nome de imagem inexistente e estratégia `Recreate`) recebeu o merge e derrubou a aplicação. O que aconteceu em seguida, numa rodada real em 24/12/2026:
 
 | | |
