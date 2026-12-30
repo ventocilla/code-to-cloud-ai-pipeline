@@ -118,7 +118,7 @@ The decisions are in the [TRD](docs/trd.md) and in ten ADRs. Each ADR says what 
 | Container (multi-stage, non-root user, healthcheck) | Shipped | `Dockerfile`; `docker build` verified |
 | Local environment with Docker Compose | Shipped | `compose.yaml`; `docker compose up --build` answers 200 on `/health/ready` |
 | Kubernetes manifests (Deployment, Service, migration Job) | Shipped | `k8s/`; validated with kubeconform |
-| Deploy on AKS (Azure) with private PostgreSQL | Shipped | `docs/adrs/008-*`, `docs/adrs/009-*`, `k8s/README.md`. The environment is started on demand |
+| Deploy on AKS (Azure) with private PostgreSQL | Shipped | `docs/adrs/008-*`, `docs/adrs/009-*`, `k8s/README.md`. The environment was removed on Dec 30, 2026, when the Azure credit ended; the manifests remain as a record |
 | Architecture documentation (TRD and ADRs) | Shipped | `docs/trd.md`, `docs/adrs/` (10 ADRs) |
 | CI/CD pipeline specification | Shipped | `docs/pipeline.md` |
 | Pipeline on GitHub Actions (CI and Entrega) | Shipped | `.github/workflows/`. Publication of `0.2.0` and `0.3.0`; deploy with migration, rollback to `0.1.0` and blocking by the version gates |
