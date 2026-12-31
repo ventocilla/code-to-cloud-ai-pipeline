@@ -1,12 +1,10 @@
 # Entrega (CD) de docs/pipeline.md: implanta o que o CI validou e publicou na main.
 # Retentativa de deploy: `gh run rerun --failed`.
+# Desativada em 30/12/2026: o ambiente da Azure foi removido. Para reativar, recrie o ambiente
+# e restaure o gatilho `workflow_run` (CI concluído na main).
 name: Entrega
 
 on:
-  workflow_run: # começa quando o CI da main termina
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch: # rollback manual: reimplanta uma versão já publicada
     inputs:
       versao:
